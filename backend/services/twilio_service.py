@@ -1,9 +1,17 @@
 import os
-from twilio.rest import Client
 from typing import Optional
 import logging
 
 logger = logging.getLogger(__name__)
+
+# Try to import Twilio, but make it optional
+try:
+    from twilio.rest import Client
+    TWILIO_AVAILABLE = True
+except ImportError:
+    TWILIO_AVAILABLE = False
+    logger.warning("Twilio package not installed. OTP will be logged instead of sent.")
+    Client = None
 
 class TwilioService:
     def __init__(self):
@@ -11,8 +19,8 @@ class TwilioService:
         self.auth_token = os.getenv("TWILIO_AUTH_TOKEN")
         self.phone_number = os.getenv("TWILIO_PHONE_NUMBER")
         
-        # Check if credentials are configured
-        self.is_configured = all([
+        # Check if credentials are configured and Twilio is available
+        self.is_configured = TWILIO_AVAILABLE and all([
             self.account_sid and self.account_sid != "your_twilio_account_sid",
             self.auth_token and self.auth_token != "your_twilio_auth_token",
             self.phone_number and self.phone_number != "your_twilio_phone_number"
@@ -22,7 +30,10 @@ class TwilioService:
             self.client = Client(self.account_sid, self.auth_token)
         else:
             self.client = None
-            logger.warning("Twilio not configured. OTP will be logged instead of sent.")
+            if not TWILIO_AVAILABLE:
+                logger.warning("Twilio package not installed. Running in mock mode.")
+            else:
+                logger.warning("Twilio not configured. OTP will be logged instead of sent.")
     
     async def send_otp(self, phone: str, otp: str) -> bool:
         """Send OTP via SMS."""
