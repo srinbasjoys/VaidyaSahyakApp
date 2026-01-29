@@ -184,9 +184,27 @@ api_router = APIRouter(prefix="/api")
 
 # Import routers
 from routers.auth import router as auth_router
+from routers.patient import router as patient_router
+from routers.doctor import router as doctor_router
+from routers.ai_triage import router as ai_triage_router
+from routers.appointment import router as appointment_router
+from routers.consultation import router as consultation_router
+from routers.prescription import router as prescription_router
+from routers.payment import router as payment_router
+from routers.admin import router as admin_router
+from routers.webrtc import router as webrtc_router
 
 # Include routers
 api_router.include_router(auth_router)
+api_router.include_router(patient_router)
+api_router.include_router(doctor_router)
+api_router.include_router(ai_triage_router)
+api_router.include_router(appointment_router)
+api_router.include_router(consultation_router)
+api_router.include_router(prescription_router)
+api_router.include_router(payment_router)
+api_router.include_router(admin_router)
+api_router.include_router(webrtc_router)
 
 # Root endpoint
 @api_router.get("/")
