@@ -74,3 +74,13 @@ async def check_api_rate_limit(request: Request):
             status_code=429,
             detail="Too many requests. Please try again later."
         )
+
+def rate_limit(max_requests: int, window_seconds: int):
+    """Decorator for rate limiting endpoints."""
+    def decorator(func):
+        async def wrapper(*args, **kwargs):
+            # This is a no-op decorator for now as we handle rate limiting at middleware level
+            # In production, this should be replaced with proper per-endpoint rate limiting
+            return await func(*args, **kwargs)
+        return wrapper
+    return decorator
