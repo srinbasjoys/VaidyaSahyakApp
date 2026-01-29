@@ -49,3 +49,13 @@ class AISessionResponse(BaseModel):
     doctor_summary: Optional[str] = None
     status: str
     created_at: datetime
+
+class AISessionCreate(BaseModel):
+    """Request model for creating a new AI session"""
+    patient_id: Optional[str] = None
+
+class AIMessage(BaseModel):
+    """Message in AI triage conversation"""
+    role: str
+    content: str
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
