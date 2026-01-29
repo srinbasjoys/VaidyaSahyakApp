@@ -37,3 +37,9 @@ class UserResponse(BaseModel):
     email: Optional[EmailStr] = None
     is_active: bool
     is_verified: bool
+
+class UserInDB(BaseModel):
+    """User object returned from authentication middleware"""
+    id: PyObjectId
+    phone: str
+    role: str
