@@ -41,6 +41,11 @@ class ConsultationResponse(BaseModel):
     status: str
     ai_summary: Optional[dict] = None
 
+# Additional models for router compatibility
+class ConsultationNotes(BaseModel):
+    diagnosis: Optional[str] = None
+    notes: Optional[str] = None
+
 class Medicine(BaseModel):
     name: str
     dosage: str

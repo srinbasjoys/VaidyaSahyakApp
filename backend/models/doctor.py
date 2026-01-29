@@ -67,3 +67,29 @@ class DoctorResponse(BaseModel):
     total_consultations: int
     is_online: bool
     pricing: Optional[dict] = None
+
+# Additional models for router compatibility
+class DoctorRegistration(BaseModel):
+    name: str
+    qualification: str
+    medical_council_number: str
+    specialization: str
+    experience_years: int
+    languages: List[str]
+    bio: Optional[str] = None
+
+class DoctorProfileUpdate(BaseModel):
+    name: Optional[str] = None
+    qualification: Optional[str] = None
+    experience_years: Optional[int] = None
+    languages: Optional[List[str]] = None
+    bio: Optional[str] = None
+    profile_image: Optional[str] = None
+
+class DoctorPricing(BaseModel):
+    online_consultation_fee: float
+    offline_consultation_fee: float
+    follow_up_fee: float
+
+class DoctorAvailability(BaseModel):
+    is_online: bool

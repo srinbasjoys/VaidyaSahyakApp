@@ -44,3 +44,7 @@ class PatientResponse(BaseModel):
     allergies: List[str] = []
     current_medications: List[str] = []
     profile_image: Optional[str] = None
+
+# Aliases for router compatibility
+PatientProfile = Patient
+PatientProfileUpdate = PatientUpdate

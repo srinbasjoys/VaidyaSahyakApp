@@ -49,3 +49,14 @@ class AppointmentResponse(BaseModel):
     status: str
     payment_id: Optional[str] = None
     created_at: datetime
+
+# Additional models for router compatibility
+class AppointmentCreate(BaseModel):
+    doctor_id: str
+    ai_session_id: Optional[str] = None
+    type: str  # online or offline
+    scheduled_time: Optional[datetime] = None
+    notes: Optional[str] = None
+
+class AppointmentUpdate(BaseModel):
+    status: str
