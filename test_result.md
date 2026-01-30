@@ -289,40 +289,74 @@ test_plan:
 agent_communication:
   - agent: "main"
     message: |
-      Production Readiness Test Plan:
+      **FIXES APPLIED:**
+      1. ✅ Updated Groq API key to: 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
+      2. ✅ Added missing methods to groq_service.py:
+         - get_initial_greeting() - returns initial AI greeting
+         - get_triage_response() - handles triage conversation with AI
+      3. ✅ Fixed authentication middleware:
+         - Fixed get_patient_user, get_doctor_user, get_admin_user functions
+         - Changed from dict to UserInDB object handling
+      4. ✅ Backend restarted successfully - Health check passing
       
-      1. PATIENT FLOW:
-         - Login with phone +919876543210
-         - Complete profile setup
-         - Test AI chat assistant
-         - Search for doctors
-         - Book appointment
-         - Complete payment (mock mode)
-         - Take screenshots at each step
+      **TESTING REQUIRED:**
+      Please test ALL backend endpoints with focus on:
       
-      2. DOCTOR FLOW:
-         - Login with phone +919876543211
-         - Register as doctor (if needed)
-         - Complete profile with qualifications
-         - Toggle online status
-         - View appointments
-         - Manage consultations
-         - Create prescriptions
-         - Check earnings
-         - Take screenshots at each step
+      1. AUTHENTICATION:
+         - Send OTP: POST /api/auth/send-otp
+         - Verify OTP: POST /api/auth/verify-otp
+         - Test for patient, doctor, and admin roles
       
-      3. ADMIN FLOW:
-         - Login with phone +919876543212
-         - View dashboard stats
-         - Approve pending doctors
-         - Monitor consultations
-         - Track payments
-         - View emergency logs
-         - Check audit ledger
-         - Take screenshots at each step
+      2. PATIENT ENDPOINTS (❌ Previously failing with 500 errors):
+         - GET /api/patient/profile
+         - PUT /api/patient/profile
+         - GET /api/patient/history
+         - GET /api/patient/prescriptions
       
-      GOAL: Test complete production readiness with screenshots for all major screens.
-      The OTP will be printed in backend logs (mock mode).
+      3. DOCTOR ENDPOINTS (❌ Previously failing with PyObjectId issues):
+         - POST /api/doctor/register
+         - GET /api/doctor/profile
+         - PUT /api/doctor/profile
+         - PUT /api/doctor/pricing
+         - PUT /api/doctor/availability
+         - GET /api/doctor/list
+         - GET /api/doctor/{doctor_id}
+         - GET /api/doctor/dashboard/earnings
+      
+      4. AI TRIAGE SYSTEM (❌ Previously had Groq validation errors):
+         - POST /api/ai/start-session
+         - POST /api/ai/chat (test conversation flow)
+         - GET /api/ai/session/{session_id}
+         - POST /api/ai/emergency
+      
+      5. APPOINTMENT BOOKING (❌ Previously failing with auth middleware):
+         - POST /api/appointment/book
+         - GET /api/appointment/{appointment_id}
+         - GET /api/appointment/list/my-appointments
+         - PUT /api/appointment/{appointment_id}/cancel
+      
+      6. ADMIN DASHBOARD (❌ Previously had internal server errors):
+         - GET /api/admin/dashboard/stats
+         - GET /api/admin/doctors/pending
+         - PUT /api/admin/doctors/{doctor_id}/approve
+         - GET /api/admin/consultations
+         - GET /api/admin/payments
+         - GET /api/admin/ledger/audit
+         - GET /api/admin/emergency/logs
+      
+      **TEST SEQUENCE:**
+      1. Test Authentication first (creates users)
+      2. Test Patient endpoints (profile management)
+      3. Test Doctor registration and approval
+      4. Test AI Triage System
+      5. Test Appointment Booking
+      6. Test Admin Dashboard
+      
+      **IMPORTANT:**
+      - OTP is printed in backend logs (development mode)
+      - Use test phone numbers: +919876543210 (patient), +919876543211 (doctor), +919876543212 (admin)
+      - Focus on previously failing endpoints
+      - Report any 500 errors or validation issues
 
 ## user_problem_statement: |
   VaidyaSahayak - Digital Hospital Platform for India
