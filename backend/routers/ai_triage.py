@@ -308,7 +308,6 @@ async def get_ai_session(
 
 
 @router.post("/emergency")
-@rate_limit(max_requests=5, window_seconds=60)
 async def report_emergency(
     alert: EmergencyAlert,
     current_user: UserInDB = Depends(require_role(["patient"]))
