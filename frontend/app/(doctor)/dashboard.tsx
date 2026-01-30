@@ -215,6 +215,22 @@ export default function DoctorDashboardScreen() {
               <Text style={styles.actionText}>Earnings Report</Text>
             </TouchableOpacity>
           </View>
+          <View style={styles.quickActions}>
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => router.push('/(doctor)/availability')}
+            >
+              <Text style={styles.actionIcon}>📅</Text>
+              <Text style={styles.actionText}>Set Availability</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => router.push('/(doctor)/profile')}
+            >
+              <Text style={styles.actionIcon}>👤</Text>
+              <Text style={styles.actionText}>My Profile</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
