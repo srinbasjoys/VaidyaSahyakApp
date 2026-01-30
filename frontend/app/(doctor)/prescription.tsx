@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Input } from '../../src/components/Button';
+import { Input } from '../../src/components/Input';
 import { Button } from '../../src/components/Button';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS, SHADOW } from '../../src/constants/theme';
 import api from '../../src/services/api';
