@@ -110,6 +110,44 @@ Ask questions in a friendly, empathetic manner in simple language. Be culturally
         
         message_lower = message.lower()
         return any(keyword in message_lower for keyword in emergency_keywords)
+    
+    async def get_initial_greeting(self) -> str:
+        """Get initial greeting message for patient."""
+        greeting = """Namaste! 🙏 I'm your AI health assistant.
+
+I'm here to help understand your health concerns and recommend the right doctor for you.
+
+**Important:** I do not diagnose conditions or prescribe medications. I only help you find the right specialist.
+
+Please tell me: What brings you here today? What symptoms are you experiencing?"""
+        return greeting
+    
+    async def get_triage_response(self, message: str, conversation_history: List[Dict]) -> Dict:
+        """Get triage response from AI."""
+        try:
+            # Prepare messages for API call (exclude timestamps)
+            api_messages = []
+            for msg in conversation_history:
+                if isinstance(msg, dict) and "role" in msg and "content" in msg:
+                    api_messages.append({
+                        "role": msg["role"],
+                        "content": msg["content"]
+                    })
+            
+            # Get AI response
+            response_text = await self.chat(api_messages)
+            
+            # Try to parse JSON analysis from response
+            analysis = self.parse_ai_response(response_text)
+            
+            return {
+                "response": response_text,
+                "analysis": analysis
+            }
+            
+        except Exception as e:
+            logger.error(f"Error getting triage response: {str(e)}")
+            raise
 
 # Global instance
 groq_service = GroqService()
