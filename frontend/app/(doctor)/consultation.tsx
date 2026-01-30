@@ -97,18 +97,37 @@ export default function ConsultationScreen() {
         {/* Patient Info */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Patient Information</Text>
-          <View style={styles.infoRow}>
-            <Text style={styles.label}>Name:</Text>
-            <Text style={styles.value}>Demo Patient</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.label}>Age:</Text>
-            <Text style={styles.value}>35 years</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.label}>Gender:</Text>
-            <Text style={styles.value}>Male</Text>
-          </View>
+          {appointment ? (
+            <>
+              <View style={styles.infoRow}>
+                <Text style={styles.label}>Name:</Text>
+                <Text style={styles.value}>{appointment.patient_name || 'N/A'}</Text>
+              </View>
+              <View style={styles.infoRow}>
+                <Text style={styles.label}>Appointment Type:</Text>
+                <Text style={styles.value}>
+                  {appointment.type === 'online' ? '🎥 Online' : '🏥 Offline'}
+                </Text>
+              </View>
+              <View style={styles.infoRow}>
+                <Text style={styles.label}>Scheduled Time:</Text>
+                <Text style={styles.value}>
+                  {new Date(appointment.scheduled_time).toLocaleString('en-IN')}
+                </Text>
+              </View>
+              <View style={styles.infoRow}>
+                <Text style={styles.label}>Status:</Text>
+                <Text style={styles.value}>{appointment.status}</Text>
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.infoRow}>
+                <Text style={styles.label}>Name:</Text>
+                <Text style={styles.value}>Loading...</Text>
+              </View>
+            </>
+          )}
         </View>
 
         {/* AI Summary */}
