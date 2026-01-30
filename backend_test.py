@@ -1,609 +1,476 @@
 #!/usr/bin/env python3
 """
 VaidyaSahayak Backend API Testing Suite
-Comprehensive testing for all backend endpoints
+Tests all backend endpoints according to the review request sequence.
 """
 
-import asyncio
-import aiohttp
+import requests
 import json
-import os
-import sys
+import time
+import re
 from datetime import datetime, timedelta
-from typing import Dict, Optional, Any
-import logging
+from typing import Dict, Any, Optional
 
-# Configure logging
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-logger = logging.getLogger(__name__)
+# Configuration
+BASE_URL = "https://healthfix-profiles.preview.emergentagent.com/api"
+HEALTH_URL = "https://healthfix-profiles.preview.emergentagent.com/health"
 
-class VaidyaSahayakTester:
+# Test data
+TEST_PHONES = {
+    "patient": "+919876543210",
+    "doctor": "+919876543211", 
+    "admin": "+919876543212"
+}
+
+# Global variables to store tokens and IDs
+tokens = {}
+user_ids = {}
+session_data = {}
+
+class TestResult:
     def __init__(self):
-        # Get backend URL from frontend .env
-        self.base_url = "https://healthfix-profiles.preview.emergentagent.com"
-        self.api_url = f"{self.base_url}/api"
+        self.passed = 0
+        self.failed = 0
+        self.errors = []
         
-        # Test data
-        self.patient_phone = "+919876543210"
-        self.doctor_phone = "+919876543211"
-        self.admin_phone = "+919876543212"
+    def log_success(self, test_name: str):
+        self.passed += 1
+        print(f"✅ {test_name}")
         
-        # Store tokens and IDs
-        self.patient_token = None
-        self.doctor_token = None
-        self.admin_token = None
-        self.patient_id = None
-        self.doctor_id = None
-        self.admin_id = None
+    def log_failure(self, test_name: str, error: str):
+        self.failed += 1
+        self.errors.append(f"{test_name}: {error}")
+        print(f"❌ {test_name}: {error}")
         
-        # Store test data
-        self.ai_session_id = None
-        self.appointment_id = None
-        self.payment_id = None
+    def summary(self):
+        total = self.passed + self.failed
+        print(f"\n📊 Test Summary: {self.passed}/{total} passed")
+        if self.errors:
+            print("\n🔍 Failures:")
+            for error in self.errors:
+                print(f"  - {error}")
+
+result = TestResult()
+
+def make_request(method: str, endpoint: str, data: Dict = None, headers: Dict = None, role: str = None) -> Dict[str, Any]:
+    """Make HTTP request with proper error handling."""
+    url = f"{BASE_URL}{endpoint}"
+    
+    # Add authorization header if role specified
+    if role and role in tokens:
+        if headers is None:
+            headers = {}
+        headers["Authorization"] = f"Bearer {tokens[role]}"
+    
+    try:
+        if method.upper() == "GET":
+            response = requests.get(url, headers=headers, timeout=30)
+        elif method.upper() == "POST":
+            response = requests.post(url, json=data, headers=headers, timeout=30)
+        elif method.upper() == "PUT":
+            response = requests.put(url, json=data, headers=headers, timeout=30)
+        else:
+            raise ValueError(f"Unsupported method: {method}")
+            
+        return {
+            "status_code": response.status_code,
+            "data": response.json() if response.content else {},
+            "success": response.status_code < 400
+        }
+    except requests.exceptions.RequestException as e:
+        return {
+            "status_code": 0,
+            "data": {"error": str(e)},
+            "success": False
+        }
+    except json.JSONDecodeError:
+        return {
+            "status_code": response.status_code,
+            "data": {"error": "Invalid JSON response"},
+            "success": False
+        }
+
+def extract_otp_from_logs() -> Optional[str]:
+    """Extract OTP from backend logs."""
+    try:
+        import subprocess
+        result = subprocess.run(
+            ["grep", "-r", "OTP for", "/var/log/supervisor/"],
+            capture_output=True, text=True
+        )
         
-        # Test results
-        self.results = {
-            "health_check": False,
-            "patient_auth": False,
-            "doctor_auth": False,
-            "admin_auth": False,
-            "patient_profile": False,
-            "doctor_registration": False,
-            "doctor_profile": False,
-            "ai_triage": False,
-            "doctor_listing": False,
-            "appointment_booking": False,
-            "payment_flow": False,
-            "admin_dashboard": False
+        if result.stdout:
+            # Look for pattern like "OTP for +919876543210: 123456"
+            matches = re.findall(r'OTP for [+\d]+: (\d{6})', result.stdout)
+            if matches:
+                return matches[-1]  # Return the latest OTP
+                
+        # Fallback: check if it's development mode with fixed OTP
+        return "123456"
+    except Exception as e:
+        print(f"Warning: Could not extract OTP from logs: {e}")
+        return "123456"  # Default OTP for development
+
+def test_health_check():
+    """Test health check endpoint."""
+    try:
+        response = requests.get(HEALTH_URL, timeout=10)
+        if response.status_code == 200:
+            result.log_success("Health Check")
+            return True
+        else:
+            result.log_failure("Health Check", f"Status: {response.status_code}")
+            return False
+    except Exception as e:
+        result.log_failure("Health Check", str(e))
+        return False
+
+def test_authentication():
+    """Test authentication flow for all roles."""
+    print("\n🔐 Testing Authentication...")
+    
+    for role, phone in TEST_PHONES.items():
+        # Step 1: Send OTP
+        otp_data = {"phone": phone, "role": role}
+        response = make_request("POST", "/auth/send-otp", otp_data)
+        
+        if not response["success"]:
+            result.log_failure(f"Send OTP ({role})", f"Status: {response['status_code']}, Data: {response['data']}")
+            continue
+            
+        result.log_success(f"Send OTP ({role})")
+        
+        # Step 2: Extract OTP from logs
+        time.sleep(1)  # Wait for OTP to be logged
+        otp = extract_otp_from_logs()
+        
+        if not otp:
+            result.log_failure(f"Extract OTP ({role})", "Could not find OTP in logs")
+            continue
+            
+        print(f"  📱 Using OTP: {otp}")
+        
+        # Step 3: Verify OTP
+        verify_data = {
+            "phone": phone,
+            "otp": otp,
+            "role": role,
+            "name": f"Test {role.title()}"
         }
         
-        self.session = None
-    
-    async def __aenter__(self):
-        self.session = aiohttp.ClientSession()
-        return self
-    
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
-        if self.session:
-            await self.session.close()
-    
-    async def get_otp_from_logs(self, phone: str) -> str:
-        """Extract OTP from backend logs."""
-        try:
-            import subprocess
-            result = subprocess.run(['tail', '-n', '20', '/var/log/supervisor/backend.out.log'], 
-                                  capture_output=True, text=True)
+        response = make_request("POST", "/auth/verify-otp", verify_data)
+        
+        if not response["success"]:
+            result.log_failure(f"Verify OTP ({role})", f"Status: {response['status_code']}, Data: {response['data']}")
+            continue
             
-            lines = result.stdout.split('\n')
-            for i, line in enumerate(lines):
-                if f"Phone: {phone}" in line:
-                    # Look for the next line with OTP Code
-                    for j in range(i+1, min(i+3, len(lines))):
-                        if "OTP Code:" in lines[j]:
-                            otp = lines[j].split("OTP Code: ")[1].strip()
-                            logger.info(f"Found OTP for {phone}: {otp}")
-                            return otp
-            
-            logger.warning(f"Could not find OTP for {phone} in logs")
-            return "123456"  # fallback
-        except Exception as e:
-            logger.error(f"Error reading logs: {str(e)}")
-            return "123456"  # fallback
-    
-    async def make_request(self, method: str, endpoint: str, data: Dict = None, 
-                          headers: Dict = None, token: str = None) -> Dict:
-        """Make HTTP request to API."""
-        url = f"{self.api_url}{endpoint}"
-        
-        request_headers = {"Content-Type": "application/json"}
-        if headers:
-            request_headers.update(headers)
-        if token:
-            request_headers["Authorization"] = f"Bearer {token}"
-        
-        try:
-            async with self.session.request(
-                method, url, json=data, headers=request_headers
-            ) as response:
-                response_text = await response.text()
-                
-                logger.info(f"{method} {endpoint} - Status: {response.status}")
-                
-                if response.status >= 400:
-                    logger.error(f"Error response: {response_text}")
-                
-                try:
-                    return {
-                        "status": response.status,
-                        "data": json.loads(response_text) if response_text else {}
-                    }
-                except json.JSONDecodeError:
-                    return {
-                        "status": response.status,
-                        "data": {"raw_response": response_text}
-                    }
-        except Exception as e:
-            logger.error(f"Request failed: {str(e)}")
-            return {"status": 0, "data": {"error": str(e)}}
-    
-    async def test_health_check(self):
-        """Test health check endpoint."""
-        logger.info("=== Testing Health Check ===")
-        
-        # Test root API endpoint first
-        result = await self.make_request("GET", "/")
-        if result["status"] == 200:
-            logger.info("✅ Root API endpoint working")
-            self.results["health_check"] = True
+        # Store token and user ID
+        data = response["data"]
+        if "access_token" in data:
+            tokens[role] = data["access_token"]
+            if "user" in data and "id" in data["user"]:
+                user_ids[role] = data["user"]["id"]
+                result.log_success(f"Verify OTP ({role})")
+            else:
+                result.log_failure(f"Verify OTP ({role})", "No user ID in response")
         else:
-            logger.error(f"❌ Root API endpoint failed: {result}")
-        
-        # Note: /health endpoint might not be accessible through the proxy
-        # The API root endpoint working indicates the backend is healthy
-    
-    async def test_patient_authentication(self):
-        """Test patient authentication flow."""
-        logger.info("=== Testing Patient Authentication ===")
-        
-        try:
-            # Step 1: Send OTP
-            logger.info("Sending OTP to patient...")
-            result = await self.make_request("POST", "/auth/send-otp", {
-                "phone": self.patient_phone
-            })
-            
-            if result["status"] != 200:
-                logger.error(f"❌ Failed to send OTP: {result}")
-                return
-            
-            logger.info("✅ OTP sent successfully")
-            
-            # Step 2: Get OTP from logs
-            await asyncio.sleep(1)  # Wait for logs to be written
-            otp = await self.get_otp_from_logs(self.patient_phone)
-            logger.info(f"Retrieved OTP from logs: {otp}")
-            
-            # Step 3: Verify OTP
-            logger.info("Verifying OTP...")
-            result = await self.make_request("POST", "/auth/verify-otp", {
-                "phone": self.patient_phone,
-                "otp": otp,
-                "role": "patient",
-                "name": "Test Patient"
-            })
-            
-            if result["status"] == 200 and result["data"].get("access_token"):
-                self.patient_token = result["data"]["access_token"]
-                self.patient_id = result["data"]["user"]["id"]
-                logger.info("✅ Patient authentication successful")
-                self.results["patient_auth"] = True
-            else:
-                logger.error(f"❌ Patient authentication failed: {result}")
-                
-        except Exception as e:
-            logger.error(f"❌ Patient authentication error: {str(e)}")
-    
-    async def test_doctor_authentication(self):
-        """Test doctor authentication flow."""
-        logger.info("=== Testing Doctor Authentication ===")
-        
-        try:
-            # Step 1: Send OTP
-            logger.info("Sending OTP to doctor...")
-            result = await self.make_request("POST", "/auth/send-otp", {
-                "phone": self.doctor_phone
-            })
-            
-            if result["status"] != 200:
-                logger.error(f"❌ Failed to send OTP: {result}")
-                return
-            
-            logger.info("✅ OTP sent successfully")
-            
-            # Step 2: Get OTP from logs
-            await asyncio.sleep(1)  # Wait for logs to be written
-            otp = await self.get_otp_from_logs(self.doctor_phone)
-            logger.info(f"Retrieved OTP from logs: {otp}")
-            
-            # Step 3: Verify OTP
-            logger.info("Verifying OTP...")
-            result = await self.make_request("POST", "/auth/verify-otp", {
-                "phone": self.doctor_phone,
-                "otp": otp,
-                "role": "doctor",
-                "name": "Dr. Test Doctor"
-            })
-            
-            if result["status"] == 200 and result["data"].get("access_token"):
-                self.doctor_token = result["data"]["access_token"]
-                self.doctor_id = result["data"]["user"]["id"]
-                logger.info("✅ Doctor authentication successful")
-                self.results["doctor_auth"] = True
-            else:
-                logger.error(f"❌ Doctor authentication failed: {result}")
-                
-        except Exception as e:
-            logger.error(f"❌ Doctor authentication error: {str(e)}")
-    
-    async def test_admin_authentication(self):
-        """Test admin authentication flow."""
-        logger.info("=== Testing Admin Authentication ===")
-        
-        try:
-            # Step 1: Send OTP
-            logger.info("Sending OTP to admin...")
-            result = await self.make_request("POST", "/auth/send-otp", {
-                "phone": self.admin_phone
-            })
-            
-            if result["status"] != 200:
-                logger.error(f"❌ Failed to send OTP: {result}")
-                return
-            
-            logger.info("✅ OTP sent successfully")
-            
-            # Step 2: Get OTP from logs
-            await asyncio.sleep(1)  # Wait for logs to be written
-            otp = await self.get_otp_from_logs(self.admin_phone)
-            logger.info(f"Retrieved OTP from logs: {otp}")
-            
-            # Step 3: Verify OTP
-            logger.info("Verifying OTP...")
-            result = await self.make_request("POST", "/auth/verify-otp", {
-                "phone": self.admin_phone,
-                "otp": otp,
-                "role": "admin",
-                "name": "Admin User"
-            })
-            
-            if result["status"] == 200 and result["data"].get("access_token"):
-                self.admin_token = result["data"]["access_token"]
-                self.admin_id = result["data"]["user"]["id"]
-                logger.info("✅ Admin authentication successful")
-                self.results["admin_auth"] = True
-            else:
-                logger.error(f"❌ Admin authentication failed: {result}")
-                
-        except Exception as e:
-            logger.error(f"❌ Admin authentication error: {str(e)}")
-    
-    async def test_patient_profile(self):
-        """Test patient profile endpoints."""
-        if not self.patient_token:
-            logger.error("❌ Patient not authenticated, skipping profile tests")
-            return
-        
-        logger.info("=== Testing Patient Profile ===")
-        
-        try:
-            # Get profile
-            result = await self.make_request("GET", "/patient/profile", token=self.patient_token)
-            
-            if result["status"] == 200:
-                logger.info("✅ Get patient profile successful")
-                
-                # Update profile
-                update_result = await self.make_request("PUT", "/patient/profile", {
-                    "name": "Updated Test Patient",
-                    "age": 30,
-                    "gender": "male"
-                }, token=self.patient_token)
-                
-                if update_result["status"] == 200:
-                    logger.info("✅ Update patient profile successful")
-                    self.results["patient_profile"] = True
-                else:
-                    logger.error(f"❌ Update patient profile failed: {update_result}")
-            else:
-                logger.error(f"❌ Get patient profile failed: {result}")
-                
-        except Exception as e:
-            logger.error(f"❌ Patient profile error: {str(e)}")
-    
-    async def test_doctor_registration(self):
-        """Test doctor registration."""
-        if not self.doctor_token:
-            logger.error("❌ Doctor not authenticated, skipping registration tests")
-            return
-        
-        logger.info("=== Testing Doctor Registration ===")
-        
-        try:
-            # Register doctor
-            result = await self.make_request("POST", "/doctor/register", {
-                "name": "Dr. Rajesh Kumar",
-                "qualification": "MBBS, MD (Internal Medicine)",
-                "medical_council_number": "MH12345678",
-                "specialization": "Internal Medicine",
-                "experience_years": 10,
-                "languages": ["English", "Hindi", "Marathi"],
-                "bio": "Experienced internal medicine specialist with 10 years of practice."
-            }, token=self.doctor_token)
-            
-            if result["status"] == 200:
-                logger.info("✅ Doctor registration successful")
-                self.results["doctor_registration"] = True
-            else:
-                logger.error(f"❌ Doctor registration failed: {result}")
-                
-        except Exception as e:
-            logger.error(f"❌ Doctor registration error: {str(e)}")
-    
-    async def test_doctor_profile(self):
-        """Test doctor profile endpoints."""
-        if not self.doctor_token:
-            logger.error("❌ Doctor not authenticated, skipping profile tests")
-            return
-        
-        logger.info("=== Testing Doctor Profile ===")
-        
-        try:
-            # Get profile
-            result = await self.make_request("GET", "/doctor/profile", token=self.doctor_token)
-            
-            if result["status"] == 200:
-                logger.info("✅ Get doctor profile successful")
-                
-                # Update pricing
-                pricing_result = await self.make_request("PUT", "/doctor/pricing", {
-                    "online_consultation_fee": 500.0,
-                    "offline_consultation_fee": 800.0,
-                    "follow_up_fee": 300.0
-                }, token=self.doctor_token)
-                
-                if pricing_result["status"] == 200:
-                    logger.info("✅ Update doctor pricing successful")
-                    self.results["doctor_profile"] = True
-                else:
-                    logger.error(f"❌ Update doctor pricing failed: {pricing_result}")
-            else:
-                logger.error(f"❌ Get doctor profile failed: {result}")
-                
-        except Exception as e:
-            logger.error(f"❌ Doctor profile error: {str(e)}")
-    
-    async def test_ai_triage(self):
-        """Test AI triage functionality."""
-        if not self.patient_token:
-            logger.error("❌ Patient not authenticated, skipping AI triage tests")
-            return
-        
-        logger.info("=== Testing AI Triage ===")
-        
-        try:
-            # Start AI session
-            result = await self.make_request("POST", "/ai/start-session", token=self.patient_token)
-            
-            if result["status"] == 200:
-                self.ai_session_id = result["data"]["session_id"]
-                logger.info("✅ AI session started successfully")
-                
-                # Send chat messages
-                chat_messages = [
-                    "I have been having headaches for the past 3 days",
-                    "The pain is moderate and occurs mostly in the morning",
-                    "I also feel a bit nauseous sometimes"
-                ]
-                
-                for message in chat_messages:
-                    chat_result = await self.make_request("POST", "/ai/chat", {
-                        "session_id": self.ai_session_id,
-                        "message": message
-                    }, token=self.patient_token)
-                    
-                    if chat_result["status"] == 200:
-                        logger.info(f"✅ AI chat response received for: {message[:30]}...")
-                    else:
-                        logger.error(f"❌ AI chat failed for: {message[:30]}...")
-                        return
-                
-                self.results["ai_triage"] = True
-                logger.info("✅ AI triage testing completed successfully")
-            else:
-                logger.error(f"❌ AI session start failed: {result}")
-                
-        except Exception as e:
-            logger.error(f"❌ AI triage error: {str(e)}")
-    
-    async def test_doctor_listing(self):
-        """Test doctor listing endpoint."""
-        if not self.patient_token:
-            logger.error("❌ Patient not authenticated, skipping doctor listing tests")
-            return
-            
-        logger.info("=== Testing Doctor Listing ===")
-        
-        try:
-            # List all doctors (requires authentication)
-            result = await self.make_request("GET", "/doctor/list", token=self.patient_token)
-            
-            if result["status"] == 200:
-                doctors = result["data"].get("doctors", [])
-                logger.info(f"✅ Doctor listing successful - Found {len(doctors)} doctors")
-                self.results["doctor_listing"] = True
-            else:
-                logger.error(f"❌ Doctor listing failed: {result}")
-                
-        except Exception as e:
-            logger.error(f"❌ Doctor listing error: {str(e)}")
-    
-    async def test_appointment_booking(self):
-        """Test appointment booking flow."""
-        if not self.patient_token or not self.doctor_id:
-            logger.error("❌ Patient or doctor not authenticated, skipping appointment tests")
-            return
-        
-        logger.info("=== Testing Appointment Booking ===")
-        
-        try:
-            # Book appointment
-            result = await self.make_request("POST", "/appointment/book", {
-                "doctor_id": self.doctor_id,
-                "type": "online",
-                "scheduled_time": (datetime.utcnow() + timedelta(hours=2)).isoformat(),
-                "notes": "Test appointment booking",
-                "ai_session_id": self.ai_session_id
-            }, token=self.patient_token)
-            
-            if result["status"] == 200:
-                self.appointment_id = result["data"]["appointment_id"]
-                logger.info("✅ Appointment booking successful")
-                
-                # Get appointment details
-                get_result = await self.make_request("GET", f"/appointment/{self.appointment_id}", 
-                                                   token=self.patient_token)
-                
-                if get_result["status"] == 200:
-                    logger.info("✅ Get appointment details successful")
-                    
-                    # List patient appointments
-                    list_result = await self.make_request("GET", "/appointment/list/my-appointments", 
-                                                        token=self.patient_token)
-                    
-                    if list_result["status"] == 200:
-                        logger.info("✅ List patient appointments successful")
-                        self.results["appointment_booking"] = True
-                    else:
-                        logger.error(f"❌ List appointments failed: {list_result}")
-                else:
-                    logger.error(f"❌ Get appointment details failed: {get_result}")
-            else:
-                logger.error(f"❌ Appointment booking failed: {result}")
-                
-        except Exception as e:
-            logger.error(f"❌ Appointment booking error: {str(e)}")
-    
-    async def test_payment_flow(self):
-        """Test payment flow (mock mode)."""
-        if not self.patient_token or not self.appointment_id:
-            logger.error("❌ Patient not authenticated or no appointment, skipping payment tests")
-            return
-        
-        logger.info("=== Testing Payment Flow (Mock Mode) ===")
-        
-        try:
-            # Create payment order
-            result = await self.make_request("POST", "/payment/create-order", {
-                "appointment_id": self.appointment_id
-            }, token=self.patient_token)
-            
-            if result["status"] == 200:
-                razorpay_order_id = result["data"]["razorpay_order_id"]
-                logger.info("✅ Payment order created successfully")
-                
-                # Verify payment (mock)
-                verify_result = await self.make_request("POST", "/payment/verify", {
-                    "razorpay_order_id": razorpay_order_id,
-                    "razorpay_payment_id": "pay_mock_123456",
-                    "razorpay_signature": "mock_signature_123"
-                }, token=self.patient_token)
-                
-                if verify_result["status"] == 200:
-                    self.payment_id = verify_result["data"]["payment_id"]
-                    logger.info("✅ Payment verification successful (mock)")
-                    self.results["payment_flow"] = True
-                else:
-                    logger.error(f"❌ Payment verification failed: {verify_result}")
-            else:
-                logger.error(f"❌ Payment order creation failed: {result}")
-                
-        except Exception as e:
-            logger.error(f"❌ Payment flow error: {str(e)}")
-    
-    async def test_admin_dashboard(self):
-        """Test admin dashboard endpoints."""
-        if not self.admin_token:
-            logger.error("❌ Admin not authenticated, skipping admin tests")
-            return
-        
-        logger.info("=== Testing Admin Dashboard ===")
-        
-        try:
-            # Get dashboard stats
-            result = await self.make_request("GET", "/admin/dashboard/stats", token=self.admin_token)
-            
-            if result["status"] == 200:
-                logger.info("✅ Admin dashboard stats successful")
-                
-                # Get pending doctors
-                pending_result = await self.make_request("GET", "/admin/doctors/pending", 
-                                                       token=self.admin_token)
-                
-                if pending_result["status"] == 200:
-                    logger.info("✅ Get pending doctors successful")
-                    
-                    # If there are pending doctors, approve one
-                    doctors = pending_result["data"].get("doctors", [])
-                    if doctors and self.doctor_id:
-                        approve_result = await self.make_request("PUT", f"/admin/doctors/{self.doctor_id}/approve", {
-                            "is_approved": True
-                        }, token=self.admin_token)
-                        
-                        if approve_result["status"] == 200:
-                            logger.info("✅ Doctor approval successful")
-                            self.results["admin_dashboard"] = True
-                        else:
-                            logger.error(f"❌ Doctor approval failed: {approve_result}")
-                    else:
-                        self.results["admin_dashboard"] = True
-                        logger.info("✅ Admin dashboard tests completed (no pending doctors)")
-                else:
-                    logger.error(f"❌ Get pending doctors failed: {pending_result}")
-            else:
-                logger.error(f"❌ Admin dashboard stats failed: {result}")
-                
-        except Exception as e:
-            logger.error(f"❌ Admin dashboard error: {str(e)}")
-    
-    async def run_all_tests(self):
-        """Run all backend tests."""
-        logger.info("🚀 Starting VaidyaSahayak Backend API Tests")
-        logger.info(f"Backend URL: {self.base_url}")
-        
-        # Run tests in sequence
-        await self.test_health_check()
-        await self.test_patient_authentication()
-        await self.test_doctor_authentication()
-        await self.test_admin_authentication()
-        await self.test_patient_profile()
-        await self.test_doctor_registration()
-        await self.test_doctor_profile()
-        await self.test_ai_triage()
-        await self.test_doctor_listing()
-        await self.test_appointment_booking()
-        await self.test_payment_flow()
-        await self.test_admin_dashboard()
-        
-        # Print summary
-        self.print_summary()
-    
-    def print_summary(self):
-        """Print test results summary."""
-        logger.info("\n" + "="*60)
-        logger.info("🏥 VAIDYASAHAYAK BACKEND TEST SUMMARY")
-        logger.info("="*60)
-        
-        passed = sum(1 for result in self.results.values() if result)
-        total = len(self.results)
-        
-        for test_name, result in self.results.items():
-            status = "✅ PASS" if result else "❌ FAIL"
-            logger.info(f"{test_name.replace('_', ' ').title():<25} {status}")
-        
-        logger.info("-"*60)
-        logger.info(f"TOTAL: {passed}/{total} tests passed ({(passed/total)*100:.1f}%)")
-        
-        if passed == total:
-            logger.info("🎉 ALL TESTS PASSED! Backend is ready for production.")
-        else:
-            logger.info("⚠️  Some tests failed. Please check the logs above.")
-        
-        logger.info("="*60)
+            result.log_failure(f"Verify OTP ({role})", "No access token in response")
 
-async def main():
-    """Main test runner."""
-    async with VaidyaSahayakTester() as tester:
-        await tester.run_all_tests()
+def test_patient_endpoints():
+    """Test patient API endpoints."""
+    print("\n👤 Testing Patient Endpoints...")
+    
+    if "patient" not in tokens:
+        result.log_failure("Patient Tests", "No patient token available")
+        return
+    
+    # Test get profile
+    response = make_request("GET", "/patient/profile", role="patient")
+    if response["success"]:
+        result.log_success("Get Patient Profile")
+    else:
+        result.log_failure("Get Patient Profile", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test update profile
+    profile_data = {
+        "name": "Test Patient",
+        "age": 30,
+        "gender": "male"
+    }
+    response = make_request("PUT", "/patient/profile", profile_data, role="patient")
+    if response["success"]:
+        result.log_success("Update Patient Profile")
+    else:
+        result.log_failure("Update Patient Profile", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test get history
+    response = make_request("GET", "/patient/history", role="patient")
+    if response["success"]:
+        result.log_success("Get Patient History")
+    else:
+        result.log_failure("Get Patient History", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test get prescriptions
+    response = make_request("GET", "/patient/prescriptions", role="patient")
+    if response["success"]:
+        result.log_success("Get Patient Prescriptions")
+    else:
+        result.log_failure("Get Patient Prescriptions", f"Status: {response['status_code']}, Data: {response['data']}")
+
+def test_doctor_endpoints():
+    """Test doctor API endpoints."""
+    print("\n👨‍⚕️ Testing Doctor Endpoints...")
+    
+    if "doctor" not in tokens:
+        result.log_failure("Doctor Tests", "No doctor token available")
+        return
+    
+    # Test doctor registration
+    registration_data = {
+        "name": "Dr. Test Doctor",
+        "qualification": "MBBS, MD",
+        "medical_council_number": "MH-2024-12345",
+        "specialization": "General Medicine",
+        "experience_years": 5,
+        "languages": ["English", "Hindi"],
+        "bio": "Experienced general practitioner"
+    }
+    response = make_request("POST", "/doctor/register", registration_data, role="doctor")
+    if response["success"]:
+        result.log_success("Doctor Registration")
+    else:
+        result.log_failure("Doctor Registration", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test get profile
+    response = make_request("GET", "/doctor/profile", role="doctor")
+    if response["success"]:
+        result.log_success("Get Doctor Profile")
+    else:
+        result.log_failure("Get Doctor Profile", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test update pricing
+    pricing_data = {
+        "online_consultation_fee": 500.0,
+        "offline_consultation_fee": 800.0,
+        "follow_up_fee": 300.0
+    }
+    response = make_request("PUT", "/doctor/pricing", pricing_data, role="doctor")
+    if response["success"]:
+        result.log_success("Update Doctor Pricing")
+    else:
+        result.log_failure("Update Doctor Pricing", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test update availability
+    availability_data = {"is_online": True}
+    response = make_request("PUT", "/doctor/availability", availability_data, role="doctor")
+    if response["success"]:
+        result.log_success("Update Doctor Availability")
+    else:
+        result.log_failure("Update Doctor Availability", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test list doctors
+    response = make_request("GET", "/doctor/list", role="patient")
+    if response["success"]:
+        result.log_success("List Doctors")
+    else:
+        result.log_failure("List Doctors", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test get earnings
+    response = make_request("GET", "/doctor/dashboard/earnings", role="doctor")
+    if response["success"]:
+        result.log_success("Get Doctor Earnings")
+    else:
+        result.log_failure("Get Doctor Earnings", f"Status: {response['status_code']}, Data: {response['data']}")
+
+def test_admin_endpoints():
+    """Test admin API endpoints."""
+    print("\n🔧 Testing Admin Endpoints...")
+    
+    if "admin" not in tokens:
+        result.log_failure("Admin Tests", "No admin token available")
+        return
+    
+    # Test get pending doctors
+    response = make_request("GET", "/admin/doctors/pending", role="admin")
+    if response["success"]:
+        result.log_success("Get Pending Doctors")
+        
+        # If there are pending doctors, approve the first one
+        data = response["data"]
+        if "doctors" in data and data["doctors"]:
+            doctor_user_id = data["doctors"][0]["user_id"]
+            approval_data = {"is_approved": True}
+            
+            approve_response = make_request("PUT", f"/admin/doctors/{doctor_user_id}/approve", approval_data, role="admin")
+            if approve_response["success"]:
+                result.log_success("Approve Doctor")
+            else:
+                result.log_failure("Approve Doctor", f"Status: {approve_response['status_code']}, Data: {approve_response['data']}")
+    else:
+        result.log_failure("Get Pending Doctors", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test dashboard stats
+    response = make_request("GET", "/admin/dashboard/stats", role="admin")
+    if response["success"]:
+        result.log_success("Get Dashboard Stats")
+    else:
+        result.log_failure("Get Dashboard Stats", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test get consultations
+    response = make_request("GET", "/admin/consultations", role="admin")
+    if response["success"]:
+        result.log_success("Get Admin Consultations")
+    else:
+        result.log_failure("Get Admin Consultations", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test get payments
+    response = make_request("GET", "/admin/payments", role="admin")
+    if response["success"]:
+        result.log_success("Get Admin Payments")
+    else:
+        result.log_failure("Get Admin Payments", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test ledger audit
+    response = make_request("GET", "/admin/ledger/audit?ledger_type=patient", role="admin")
+    if response["success"]:
+        result.log_success("Audit Patient Ledger")
+    else:
+        result.log_failure("Audit Patient Ledger", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test emergency logs
+    response = make_request("GET", "/admin/emergency/logs", role="admin")
+    if response["success"]:
+        result.log_success("Get Emergency Logs")
+    else:
+        result.log_failure("Get Emergency Logs", f"Status: {response['status_code']}, Data: {response['data']}")
+
+def test_ai_triage():
+    """Test AI triage system."""
+    print("\n🤖 Testing AI Triage System...")
+    
+    if "patient" not in tokens:
+        result.log_failure("AI Triage Tests", "No patient token available")
+        return
+    
+    # Test start session
+    response = make_request("POST", "/ai/start-session", role="patient")
+    if response["success"]:
+        result.log_success("Start AI Session")
+        data = response["data"]
+        if "session_id" in data:
+            session_data["ai_session_id"] = data["session_id"]
+        else:
+            result.log_failure("Start AI Session", "No session_id in response")
+            return
+    else:
+        result.log_failure("Start AI Session", f"Status: {response['status_code']}, Data: {response['data']}")
+        return
+    
+    # Test chat with AI
+    chat_data = {
+        "session_id": session_data["ai_session_id"],
+        "message": "I have a headache and fever"
+    }
+    response = make_request("POST", "/ai/chat", chat_data, role="patient")
+    if response["success"]:
+        result.log_success("AI Chat - First Message")
+    else:
+        result.log_failure("AI Chat - First Message", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test second chat message
+    chat_data["message"] = "It started 2 days ago"
+    response = make_request("POST", "/ai/chat", chat_data, role="patient")
+    if response["success"]:
+        result.log_success("AI Chat - Second Message")
+    else:
+        result.log_failure("AI Chat - Second Message", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test get session
+    response = make_request("GET", f"/ai/session/{session_data['ai_session_id']}", role="patient")
+    if response["success"]:
+        result.log_success("Get AI Session")
+    else:
+        result.log_failure("Get AI Session", f"Status: {response['status_code']}, Data: {response['data']}")
+
+def test_appointment_booking():
+    """Test appointment booking system."""
+    print("\n📅 Testing Appointment Booking...")
+    
+    if "patient" not in tokens or "doctor" not in user_ids:
+        result.log_failure("Appointment Tests", "Missing patient token or doctor ID")
+        return
+    
+    # Test book appointment
+    appointment_data = {
+        "doctor_id": user_ids["doctor"],
+        "type": "online",
+        "scheduled_time": (datetime.utcnow() + timedelta(days=1)).isoformat() + "Z",
+        "notes": "First consultation"
+    }
+    
+    if "ai_session_id" in session_data:
+        appointment_data["ai_session_id"] = session_data["ai_session_id"]
+    
+    response = make_request("POST", "/appointment/book", appointment_data, role="patient")
+    if response["success"]:
+        result.log_success("Book Appointment")
+        data = response["data"]
+        if "appointment_id" in data:
+            session_data["appointment_id"] = data["appointment_id"]
+        else:
+            result.log_failure("Book Appointment", "No appointment_id in response")
+            return
+    else:
+        result.log_failure("Book Appointment", f"Status: {response['status_code']}, Data: {response['data']}")
+        return
+    
+    # Test get appointment
+    response = make_request("GET", f"/appointment/{session_data['appointment_id']}", role="patient")
+    if response["success"]:
+        result.log_success("Get Appointment Details")
+    else:
+        result.log_failure("Get Appointment Details", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test list patient appointments
+    response = make_request("GET", "/appointment/list/my-appointments", role="patient")
+    if response["success"]:
+        result.log_success("List Patient Appointments")
+    else:
+        result.log_failure("List Patient Appointments", f"Status: {response['status_code']}, Data: {response['data']}")
+    
+    # Test list doctor appointments
+    response = make_request("GET", "/appointment/list/my-appointments", role="doctor")
+    if response["success"]:
+        result.log_success("List Doctor Appointments")
+    else:
+        result.log_failure("List Doctor Appointments", f"Status: {response['status_code']}, Data: {response['data']}")
+
+def main():
+    """Run all tests."""
+    print("🏥 VaidyaSahayak Backend API Testing Suite")
+    print("=" * 50)
+    
+    # Test health check first
+    if not test_health_check():
+        print("❌ Health check failed. Backend may not be running.")
+        return
+    
+    # Run test sequence
+    test_authentication()
+    test_patient_endpoints()
+    test_doctor_endpoints()
+    test_admin_endpoints()
+    test_ai_triage()
+    test_appointment_booking()
+    
+    # Print summary
+    result.summary()
+    
+    # Print collected data for debugging
+    print(f"\n📋 Session Data:")
+    print(f"  Tokens: {list(tokens.keys())}")
+    print(f"  User IDs: {user_ids}")
+    print(f"  Session Data: {session_data}")
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
