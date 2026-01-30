@@ -38,20 +38,20 @@ def require_role(required_roles: List[str]):
         return current_user
     return role_checker
 
-async def get_patient_user(current_user: dict = Depends(get_current_user)):
+async def get_patient_user(current_user: UserInDB = Depends(get_current_user)):
     """Require patient role."""
-    if current_user.get("role") != "patient":
+    if current_user.role != "patient":
         raise HTTPException(status_code=403, detail="Patient access required")
     return current_user
 
-async def get_doctor_user(current_user: dict = Depends(get_current_user)):
+async def get_doctor_user(current_user: UserInDB = Depends(get_current_user)):
     """Require doctor role."""
-    if current_user.get("role") != "doctor":
+    if current_user.role != "doctor":
         raise HTTPException(status_code=403, detail="Doctor access required")
     return current_user
 
-async def get_admin_user(current_user: dict = Depends(get_current_user)):
+async def get_admin_user(current_user: UserInDB = Depends(get_current_user)):
     """Require admin role."""
-    if current_user.get("role") != "admin":
+    if current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Admin access required")
     return current_user
