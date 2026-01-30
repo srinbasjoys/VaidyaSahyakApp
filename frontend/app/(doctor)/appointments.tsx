@@ -27,12 +27,12 @@ export default function DoctorAppointmentsScreen() {
   const loadAppointments = async () => {
     try {
       setLoading(true);
-      // TODO: Implement doctor appointments API
-      // const data = await api.getDoctorAppointments(selectedFilter);
-      // setAppointments(data);
-      setAppointments([]);
+      const statusFilter = selectedFilter === 'all' ? undefined : selectedFilter;
+      const response = await api.getMyAppointments(statusFilter);
+      setAppointments(response.appointments || []);
     } catch (error) {
       console.error('Error loading appointments:', error);
+      setAppointments([]);
     } finally {
       setLoading(false);
     }
@@ -119,12 +119,12 @@ export default function DoctorAppointmentsScreen() {
         ) : (
           appointments.map((appointment) => (
             <TouchableOpacity
-              key={appointment.id}
+              key={appointment.id || appointment._id}
               style={styles.appointmentCard}
               onPress={() =>
                 router.push({
                   pathname: '/(doctor)/consultation',
-                  params: { id: appointment.id },
+                  params: { id: appointment.id || appointment._id },
                 })
               }
             >
@@ -142,7 +142,7 @@ export default function DoctorAppointmentsScreen() {
 
               {/* Appointment Info */}
               <View style={styles.appointmentInfo}>
-                <Text style={styles.patientName}>{appointment.patient_name}</Text>
+                <Text style={styles.patientName}>{appointment.patient_name || 'Patient'}</Text>
                 <View style={styles.appointmentMeta}>
                   <Text style={styles.metaText}>
                     ⏰ {formatTime(appointment.scheduled_time)}

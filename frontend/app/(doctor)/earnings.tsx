@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS, SHADOW } from '../../src/constants/theme';
@@ -14,6 +15,7 @@ const PERIOD_FILTERS = ['today', 'week', 'month', 'all'];
 
 export default function EarningsScreen() {
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedPeriod, setSelectedPeriod] = useState('month');
   const [earnings, setEarnings] = useState({
     totalEarnings: 0,
@@ -21,8 +23,9 @@ export default function EarningsScreen() {
     netEarnings: 0,
     consultationsCount: 0,
     avgPerConsultation: 0,
+    pendingPayout: 0,
   });
-  const [transactions, setTransactions] = useState<any[]>([]);
+  const [recentPayouts, setRecentPayouts] = useState<any[]>([]);
 
   useEffect(() => {
     loadEarnings();
@@ -31,58 +34,51 @@ export default function EarningsScreen() {
   const loadEarnings = async () => {
     try {
       setLoading(true);
-      // const data = await api.getDoctorEarnings(selectedPeriod);
-      // setEarnings(data.summary);
-      // setTransactions(data.transactions);
+      const response = await api.getDoctorEarnings();
+      const data = response.earnings;
       
-      // Mock data for now
+      setEarnings({
+        totalEarnings: data.total_earnings || 0,
+        platformCommission: data.platform_commission || 0,
+        netEarnings: data.net_earnings || 0,
+        consultationsCount: data.total_consultations || 0,
+        avgPerConsultation: data.total_consultations > 0 
+          ? Math.round((data.total_earnings || 0) / data.total_consultations)
+          : 0,
+        pendingPayout: data.pending_payout || 0,
+      });
+      
+      setRecentPayouts(response.recent_payouts || []);
+    } catch (error) {
+      console.error('Error loading earnings:', error);
       setEarnings({
         totalEarnings: 0,
         platformCommission: 0,
         netEarnings: 0,
         consultationsCount: 0,
         avgPerConsultation: 0,
+        pendingPayout: 0,
       });
-      setTransactions([]);
-    } catch (error) {
-      console.error('Error loading earnings:', error);
+      setRecentPayouts([]);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
+  };
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadEarnings();
   };
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      {/* Period Filters */}
-      <View style={styles.filterContainer}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterScrollContent}
-        >
-          {PERIOD_FILTERS.map((period) => (
-            <TouchableOpacity
-              key={period}
-              style={[
-                styles.filterButton,
-                selectedPeriod === period && styles.filterButtonActive,
-              ]}
-              onPress={() => setSelectedPeriod(period)}
-            >
-              <Text
-                style={[
-                  styles.filterButtonText,
-                  selectedPeriod === period && styles.filterButtonTextActive,
-                ]}
-              >
-                {period.charAt(0).toUpperCase() + period.slice(1)}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView 
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         {/* Summary Cards */}
         <View style={styles.summaryCard}>
           <Text style={styles.summaryLabel}>Total Earnings</Text>
@@ -104,27 +100,36 @@ export default function EarningsScreen() {
 
         <View style={styles.statCard}>
           <Text style={styles.statLabel}>Average per Consultation</Text>
-          <Text style={styles.statValue}>₹{earnings.avgPerConsultation}</Text>
+          <Text style={styles.statValue}>₹{earnings.avgPerConsultation.toLocaleString()}</Text>
+        </View>
+
+        <View style={styles.statCard}>
+          <Text style={styles.statLabel}>Pending Payout</Text>
+          <Text style={styles.statValue}>₹{earnings.pendingPayout.toLocaleString()}</Text>
+          <Text style={styles.statSubtext}>Will be settled soon</Text>
         </View>
 
         {/* Transaction History */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Transaction History</Text>
-          {transactions.length === 0 ? (
+          <Text style={styles.sectionTitle}>Recent Payouts</Text>
+          {recentPayouts.length === 0 ? (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyText}>No transactions yet</Text>
+              <Text style={styles.emptyText}>No payouts yet</Text>
             </View>
           ) : (
-            transactions.map((transaction) => (
-              <View key={transaction.id} style={styles.transactionCard}>
+            recentPayouts.map((payout) => (
+              <View key={payout.id} style={styles.transactionCard}>
                 <View style={styles.transactionInfo}>
-                  <Text style={styles.transactionTitle}>{transaction.patient_name}</Text>
+                  <Text style={styles.transactionTitle}>Payout</Text>
                   <Text style={styles.transactionDate}>
-                    {new Date(transaction.date).toLocaleDateString()}
+                    {new Date(payout.payout_date || payout.created_at).toLocaleDateString('en-IN')}
+                  </Text>
+                  <Text style={styles.transactionStatus}>
+                    Status: {payout.status || 'pending'}
                   </Text>
                 </View>
                 <Text style={styles.transactionAmount}>
-                  +₹{transaction.amount}
+                  +₹{(payout.amount || 0).toLocaleString()}
                 </Text>
               </View>
             ))
@@ -254,6 +259,11 @@ const styles = StyleSheet.create({
   },
   transactionDate: {
     fontSize: FONT_SIZE.sm,
+    color: COLORS.textSecondary,
+    marginBottom: SPACING.xs,
+  },
+  transactionStatus: {
+    fontSize: FONT_SIZE.xs,
     color: COLORS.textSecondary,
   },
   transactionAmount: {
