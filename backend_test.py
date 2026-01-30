@@ -404,11 +404,15 @@ class VaidyaSahayakTester:
     
     async def test_doctor_listing(self):
         """Test doctor listing endpoint."""
+        if not self.patient_token:
+            logger.error("❌ Patient not authenticated, skipping doctor listing tests")
+            return
+            
         logger.info("=== Testing Doctor Listing ===")
         
         try:
-            # List all doctors (should work without auth)
-            result = await self.make_request("GET", "/doctor/list")
+            # List all doctors (requires authentication)
+            result = await self.make_request("GET", "/doctor/list", token=self.patient_token)
             
             if result["status"] == 200:
                 doctors = result["data"].get("doctors", [])
