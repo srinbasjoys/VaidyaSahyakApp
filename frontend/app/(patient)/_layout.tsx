@@ -50,6 +50,42 @@ export default function PatientLayout() {
           tabBarIcon: () => '👤',
         }}
       />
+      {/* Hidden screens - accessed via navigation only */}
+      <Tabs.Screen
+        name="booking"
+        options={{
+          href: null,
+          title: 'Book Appointment',
+        }}
+      />
+      <Tabs.Screen
+        name="payment"
+        options={{
+          href: null,
+          title: 'Payment',
+        }}
+      />
+      <Tabs.Screen
+        name="appointments"
+        options={{
+          href: null,
+          title: 'Appointments',
+        }}
+      />
+      <Tabs.Screen
+        name="prescriptions"
+        options={{
+          href: null,
+          title: 'Prescriptions',
+        }}
+      />
+      <Tabs.Screen
+        name="consultation"
+        options={{
+          href: null,
+          title: 'Consultation',
+        }}
+      />
     </Tabs>
   );
 }
