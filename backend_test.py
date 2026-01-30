@@ -83,12 +83,21 @@ class BackendTester:
         """Test health endpoint"""
         print("🔍 Testing Health Check...")
         
-        response = self.make_request("GET", "/../health")  # Health is outside /api
+        # Health endpoint is outside /api prefix
+        health_url = BACKEND_URL.replace("/api", "/health")
         
-        if response["status_code"] == 200 and response["data"].get("status") == "healthy":
-            self.log_result("Health Check", "PASS", "Backend is healthy")
-        else:
-            self.log_result("Health Check", "FAIL", f"Status: {response['status_code']}", response["data"])
+        try:
+            response = requests.get(health_url, timeout=30)
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("status") == "healthy":
+                    self.log_result("Health Check", "PASS", "Backend is healthy")
+                else:
+                    self.log_result("Health Check", "FAIL", f"Unhealthy status: {data}")
+            else:
+                self.log_result("Health Check", "FAIL", f"Status: {response.status_code}")
+        except Exception as e:
+            self.log_result("Health Check", "FAIL", f"Connection error: {str(e)}")
     
     def get_otp_from_logs(self, phone: str) -> str:
         """Extract OTP from backend logs for development mode"""
