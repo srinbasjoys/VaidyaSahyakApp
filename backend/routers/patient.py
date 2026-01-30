@@ -37,8 +37,8 @@ async def get_patient_profile(
             result = await db.patients.insert_one(patient_data)
             patient = await db.patients.find_one({"_id": result.inserted_id})
         
-        # Convert ObjectId to string
-        patient["id"] = str(patient.pop("_id"))
+        # Serialize all ObjectId fields
+        patient = serialize_doc(patient)
         
         return {
             "success": True,
