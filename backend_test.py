@@ -12,8 +12,8 @@ from datetime import datetime, timedelta
 from typing import Dict, Any, Optional
 
 # Configuration
-BASE_URL = "https://healthfix-profiles.preview.emergentagent.com/api"
-HEALTH_URL = "https://healthfix-profiles.preview.emergentagent.com/health"
+BASE_URL = "http://localhost:8001/api"
+HEALTH_URL = "http://localhost:8001/health"
 
 # Test data
 TEST_PHONES = {
