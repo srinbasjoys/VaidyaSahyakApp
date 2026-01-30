@@ -152,12 +152,8 @@ async def get_appointment(
         # Get doctor details
         doctor = await db.doctors.find_one({"user_id": appointment["doctor_id"]})
         
-        appointment["id"] = str(appointment.pop("_id"))
-        appointment["patient_id"] = str(appointment["patient_id"])
-        appointment["doctor_id"] = str(appointment["doctor_id"])
-        
-        if appointment.get("ai_session_id"):
-            appointment["ai_session_id"] = str(appointment["ai_session_id"])
+        # Serialize all ObjectId fields
+        appointment = serialize_doc(appointment)
         
         appointment["patient_info"] = {
             "name": patient.get("name") if patient else "Unknown",
