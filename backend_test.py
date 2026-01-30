@@ -90,6 +90,30 @@ class BackendTester:
         else:
             self.log_result("Health Check", "FAIL", f"Status: {response['status_code']}", response["data"])
     
+    def get_otp_from_logs(self, phone: str) -> str:
+        """Extract OTP from backend logs for development mode"""
+        import subprocess
+        try:
+            # Get recent logs and extract OTP for the phone number
+            result = subprocess.run(
+                ["tail", "-n", "50", "/var/log/supervisor/backend.err.log"],
+                capture_output=True, text=True
+            )
+            
+            lines = result.stdout.split('\n')
+            # Look for OTP in reverse order (most recent first)
+            for line in reversed(lines):
+                if f"OTP for {phone}:" in line:
+                    # Extract OTP from line like: "INFO - [DEV MODE] OTP for +919876543210: 181757"
+                    otp = line.split(":")[-1].strip()
+                    if otp.isdigit() and len(otp) == 6:
+                        return otp
+            
+            return None
+        except Exception as e:
+            print(f"Error extracting OTP from logs: {e}")
+            return None
+    
     def test_authentication_flow(self):
         """Test complete authentication flow for patient, doctor, and admin"""
         print("🔍 Testing Authentication Flow...")
@@ -115,8 +139,15 @@ class BackendTester:
                 continue
             
             # Step 2: Get OTP from logs (development mode)
-            # In development, OTP is logged. For testing, we'll use a mock OTP
-            test_otp = "123456"  # This should work in development mode
+            time.sleep(1)  # Wait for log to be written
+            test_otp = self.get_otp_from_logs(user["phone"])
+            
+            if not test_otp:
+                self.log_result(f"Extract OTP ({user['role']})", "FAIL", 
+                              "Could not extract OTP from logs")
+                continue
+            
+            print(f"    Using OTP: {test_otp}")
             
             # Step 3: Verify OTP
             verify_response = self.make_request("POST", "/auth/verify-otp", {
