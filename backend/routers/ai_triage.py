@@ -7,10 +7,10 @@ from bson import ObjectId
 import json
 
 from middleware.auth import get_current_user, require_role
-from middleware.rate_limit import rate_limit
 from models.user import UserInDB
 from models.ai_session import AISessionCreate, AIMessage
 from services.groq_service import groq_service
+from utils.serialization import serialize_doc, serialize_docs, serialize_objectid
 from server import db
 
 logger = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ async def start_ai_session(
         
         if active_session:
             # Return existing session
-            active_session["id"] = str(active_session.pop("_id"))
+            active_session = serialize_doc(active_session)
             return {
                 "success": True,
                 "session": active_session,
@@ -289,8 +289,7 @@ async def get_ai_session(
                 detail="Access denied"
             )
         
-        session["id"] = str(session.pop("_id"))
-        session["patient_id"] = str(session["patient_id"])
+        session = serialize_doc(session)
         
         return {
             "success": True,

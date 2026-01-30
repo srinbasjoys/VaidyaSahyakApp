@@ -8,7 +8,7 @@ import os
 from middleware.auth import get_current_user, require_role
 from models.user import UserInDB
 from models.patient import PatientProfile, PatientProfileUpdate
-from utils.serialization import serialize_doc, serialize_docs
+from utils.serialization import serialize_doc, serialize_docs, serialize_objectid
 from server import db
 
 logger = logging.getLogger(__name__)
@@ -105,32 +105,41 @@ async def get_patient_history(
         history = []
         
         for consultation in consultations:
-            consultation_id = str(consultation["_id"])
+            consultation = serialize_doc(consultation)
+            consultation_id = consultation["id"]
             
             # Get appointment details
             appointment = await db.appointments.find_one(
-                {"_id": consultation["appointment_id"]}
+                {"_id": consultation.get("appointment_id")}
             )
+            if appointment:
+                appointment = serialize_doc(appointment)
             
             # Get doctor details
             doctor_user = await db.users.find_one(
-                {"_id": consultation["doctor_id"]}
+                {"_id": consultation.get("doctor_id")}
             )
             doctor = await db.doctors.find_one(
-                {"user_id": consultation["doctor_id"]}
+                {"user_id": consultation.get("doctor_id")}
             )
+            if doctor:
+                doctor = serialize_doc(doctor)
             
             # Get prescription if exists
             prescription = await db.prescriptions.find_one(
-                {"consultation_id": consultation["_id"]}
+                {"consultation_id": consultation_id}
             )
+            if prescription:
+                prescription = serialize_doc(prescription)
             
             # Get payment details
             payment = None
             if appointment:
                 payment = await db.payments.find_one(
-                    {"appointment_id": appointment["_id"]}
+                    {"appointment_id": appointment.get("id")}
                 )
+                if payment:
+                    payment = serialize_doc(payment)
             
             history_item = {
                 "consultation_id": consultation_id,
@@ -141,7 +150,7 @@ async def get_patient_history(
                 "status": consultation.get("status"),
                 "chief_complaint": consultation.get("chief_complaint"),
                 "has_prescription": prescription is not None,
-                "prescription_id": str(prescription["_id"]) if prescription else None,
+                "prescription_id": prescription.get("id") if prescription else None,
                 "amount_paid": payment.get("amount") if payment else None
             }
             
@@ -173,18 +182,22 @@ async def get_patient_prescriptions(
         
         result = []
         for prescription in prescriptions:
+            prescription = serialize_doc(prescription)
+            
             # Get consultation details
             consultation = await db.consultations.find_one(
-                {"_id": prescription["consultation_id"]}
+                {"_id": prescription.get("consultation_id")}
             )
+            if consultation:
+                consultation = serialize_doc(consultation)
             
             # Get doctor details
             doctor = await db.doctors.find_one(
-                {"user_id": prescription["doctor_id"]}
+                {"user_id": prescription.get("doctor_id")}
             )
+            if doctor:
+                doctor = serialize_doc(doctor)
             
-            prescription["id"] = str(prescription.pop("_id"))
-            prescription["consultation_id"] = str(prescription["consultation_id"])
             prescription["doctor_name"] = doctor.get("name") if doctor else "Unknown"
             prescription["date"] = consultation.get("start_time") if consultation else None
             

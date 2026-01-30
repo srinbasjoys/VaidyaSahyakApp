@@ -9,6 +9,7 @@ from middleware.auth import get_current_user, require_role
 from models.user import UserInDB
 from models.doctor import DoctorRegistration, DoctorProfileUpdate, DoctorPricing, DoctorAvailability
 from utils.validation import validate_medical_council_number
+from utils.serialization import serialize_doc, serialize_docs, serialize_objectid
 from server import db
 
 logger = logging.getLogger(__name__)
@@ -34,7 +35,7 @@ async def register_doctor(
         if not validate_medical_council_number(registration.medical_council_number):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid medical council number"
+                detail="Invalid medical council number format. Use format: ABC-1234 or ABC1234 (5-20 characters, uppercase letters, numbers, and hyphens)"
             )
         
         # Check if medical council number already exists
@@ -113,9 +114,10 @@ async def get_doctor_profile(
         # Get pricing
         pricing = await db.doctor_pricing.find_one({"doctor_id": current_user.id})
         
-        doctor["id"] = str(doctor.pop("_id"))
+        # Serialize all ObjectId fields
+        doctor = serialize_doc(doctor)
         if pricing:
-            pricing["id"] = str(pricing.pop("_id"))
+            pricing = serialize_doc(pricing)
             doctor["pricing"] = pricing
         
         return {
@@ -279,10 +281,9 @@ async def list_doctors(
         # Get pricing for each doctor
         result = []
         for doctor in doctors:
-            pricing = await db.doctor_pricing.find_one({"doctor_id": doctor["user_id"]})
+            doctor = serialize_doc(doctor)
             
-            doctor["id"] = str(doctor.pop("_id"))
-            doctor["user_id"] = str(doctor["user_id"])
+            pricing = await db.doctor_pricing.find_one({"doctor_id": ObjectId(doctor["user_id"])})
             
             if pricing:
                 doctor["pricing"] = {
@@ -337,8 +338,8 @@ async def get_doctor_by_id(
         # Get pricing
         pricing = await db.doctor_pricing.find_one({"doctor_id": doctor["user_id"]})
         
-        doctor["id"] = str(doctor.pop("_id"))
-        doctor["user_id"] = str(doctor["user_id"])
+        # Serialize all ObjectId fields
+        doctor = serialize_doc(doctor)
         
         if pricing:
             doctor["pricing"] = {
@@ -399,8 +400,7 @@ async def get_doctor_earnings(
             "doctor_id": current_user.id
         }).sort("payout_date", -1).to_list(length=50)
         
-        for payout in payouts:
-            payout["id"] = str(payout.pop("_id"))
+        payouts = serialize_docs(payouts)
         
         return {
             "success": True,
