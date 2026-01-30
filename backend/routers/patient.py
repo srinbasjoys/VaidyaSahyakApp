@@ -71,7 +71,9 @@ async def update_patient_profile(
         
         # Fetch updated profile
         patient = await db.patients.find_one({"user_id": current_user.id})
-        patient["id"] = str(patient.pop("_id"))
+        
+        # Serialize all ObjectId fields
+        patient = serialize_doc(patient)
         
         logger.info(f"Patient profile updated: user_id={current_user.id}")
         
