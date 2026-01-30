@@ -143,36 +143,145 @@ Build a production-ready Digital Hospital mobile app for 2M+ concurrent users wi
 
 ## Next Immediate Steps
 
-1. **Complete Backend Routers** (2-3 hours)
-   - Create all 7 remaining routers
-   - Implement ledger system
-   - Test all endpoints with curl
+### 🎯 Priority 1: Complete Doctor Mobile App (Estimated: 4-6 hours)
+This is the most critical missing piece for a functional MVP.
 
-2. **Build Mobile App Foundation** (1-2 hours)
-   - Set up folder structure
-   - Create auth context
-   - Build API client
-   - Create common components
+**Required Screens & Features:**
+1. **Registration & Onboarding** (1-2 hours)
+   - Doctor registration form with:
+     - Medical council number validation
+     - Qualification details
+     - Specialization selection
+     - Experience years
+     - Languages spoken
+   - Document upload for verification
+   - Profile photo upload
+   - Approval pending state
 
-3. **Patient App Implementation** (4-5 hours)
-   - Auth flow
-   - AI chat (most critical)
-   - Doctor selection
-   - Booking & payment
-   - Video consultation
+2. **Main Dashboard** (1 hour)
+   - Today's appointments list
+   - Online/Offline toggle
+   - Quick stats (today's consultations, earnings)
+   - Upcoming consultations timeline
+   - Quick actions (view profile, manage availability)
 
-4. **Doctor App Implementation** (3-4 hours)
+3. **Consultation Management** (2 hours)
+   - View appointment details with AI summary
+   - Start video consultation
+   - End consultation
+   - Add consultation notes
+   - Create prescription
+   - Mark consultation complete
+
+4. **Prescription Builder** (1 hour)
+   - Add medicines with dosage
+   - Add lab tests
+   - Add diagnosis
+   - Add doctor's notes
+   - Save and send to patient
+
+5. **Earnings & Payouts** (30 mins)
+   - Today's earnings
+   - This month's earnings
+   - Pending payouts
+   - Transaction history
+   - Platform commission breakdown
+
+6. **Profile & Settings** (30 mins)
+   - Edit profile information
+   - Update pricing (consultation fees)
+   - Manage availability schedule
+   - View rating and reviews
+   - Logout
+
+### 🎯 Priority 2: Complete Admin Dashboard (Estimated: 2-3 hours)
+Essential for managing the platform.
+
+**Required Screens & Features:**
+1. **Doctor Approval Queue** (1 hour)
+   - List pending doctor registrations
+   - View doctor details and documents
+   - Approve/Reject with notes
+   - View medical council verification status
+
+2. **Monitoring Dashboard** (1 hour)
+   - Live consultations count
+   - Today's registrations (patients, doctors)
+   - Revenue stats
+   - System health metrics
+   - Recent activities log
+
+3. **Payment Settlement** (30 mins)
+   - Pending payouts to doctors
+   - Process settlements
+   - View payment history
+   - Platform commission tracking
+
+4. **Audit & Ledger** (30 mins)
+   - View immutable ledger entries
+   - Search consultations
+   - Export reports
+   - Compliance tracking
+
+### 🎯 Priority 3: Testing & Bug Fixes (Estimated: 2-3 hours)
+1. **Backend API Testing**
+   - Test all doctor endpoints
+   - Test admin endpoints
+   - Verify WebRTC session management
+   - Test payment flows
+
+2. **Frontend Integration Testing**
+   - Test complete patient flow
+   - Test complete doctor flow
+   - Test admin approval workflow
+   - Test video consultation connectivity
+
+3. **Bug Fixes**
+   - Fix any console errors
+   - Handle edge cases
+   - Improve error messages
+   - Add loading states
+
+### 📊 Time Estimate Summary
+- **Doctor App**: 4-6 hours
+- **Admin Dashboard**: 2-3 hours  
+- **Testing & Fixes**: 2-3 hours
+- **Total Remaining Work**: 8-12 hours for complete MVP
+
+---
+
+## Previous Implementation Plan (For Reference)
+
+~~1. **Complete Backend Routers** (2-3 hours)~~ ✅ DONE
+   - ~~Create all 7 remaining routers~~
+   - ~~Implement ledger system~~
+   - ~~Test all endpoints with curl~~
+
+~~2. **Build Mobile App Foundation** (1-2 hours)~~ ✅ DONE
+   - ~~Set up folder structure~~
+   - ~~Create auth context~~
+   - ~~Build API client~~
+   - ~~Create common components~~
+
+~~3. **Patient App Implementation** (4-5 hours)~~ ✅ DONE
+   - ~~Auth flow~~
+   - ~~AI chat (most critical)~~
+   - ~~Doctor selection~~
+   - ~~Booking & payment~~
+   - ~~Video consultation~~
+
+4. **Doctor App Implementation** (3-4 hours) ⏳ NEXT
    - Registration flow
    - Dashboard
    - Consultation handling
    - Prescription creation
 
-5. **Admin Dashboard** (2-3 hours)
+5. **Admin Dashboard** (2-3 hours) ⏳ AFTER DOCTOR APP
    - Approval system
    - Monitoring views
    - Payment settlement
 
-6. **Testing & Refinement** (2-3 hours)
+6. **Testing & Refinement** (2-3 hours) ⏳ FINAL
    - End-to-end testing
    - Fix bugs
    - Performance optimization
