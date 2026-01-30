@@ -226,6 +226,55 @@ class APIClient {
     const response = await this.client.get(`/prescription/${prescriptionId}`);
     return response.data;
   }
+
+  // Admin
+  async getAdminStats() {
+    const response = await this.client.get('/admin/dashboard/stats');
+    return response.data;
+  }
+
+  async getPendingDoctors(skip: number = 0, limit: number = 20) {
+    const response = await this.client.get('/admin/doctors/pending', {
+      params: { skip, limit },
+    });
+    return response.data;
+  }
+
+  async approveDo ctor(doctorId: string, isApproved: boolean, rejectionReason?: string) {
+    const response = await this.client.put(`/admin/doctors/${doctorId}/approve`, {
+      is_approved: isApproved,
+      rejection_reason: rejectionReason,
+    });
+    return response.data;
+  }
+
+  async getAllConsultations(statusFilter?: string, skip: number = 0, limit: number = 50) {
+    const response = await this.client.get('/admin/consultations', {
+      params: { status_filter: statusFilter, skip, limit },
+    });
+    return response.data;
+  }
+
+  async getAllPayments(statusFilter?: string, skip: number = 0, limit: number = 50) {
+    const response = await this.client.get('/admin/payments', {
+      params: { status_filter: statusFilter, skip, limit },
+    });
+    return response.data;
+  }
+
+  async auditLedger(ledgerType: 'patient' | 'doctor', skip: number = 0, limit: number = 100) {
+    const response = await this.client.get('/admin/ledger/audit', {
+      params: { ledger_type: ledgerType, skip, limit },
+    });
+    return response.data;
+  }
+
+  async getEmergencyLogs(handled?: boolean, skip: number = 0, limit: number = 50) {
+    const response = await this.client.get('/admin/emergency/logs', {
+      params: { handled, skip, limit },
+    });
+    return response.data;
+  }
 }
 
 export default new APIClient();
