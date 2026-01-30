@@ -35,18 +35,37 @@ export default function DoctorDashboardScreen() {
   const loadDoctorData = async () => {
     try {
       setLoading(true);
-      const profile = await api.getDoctorProfile();
+      const response = await api.getDoctorProfile();
+      const profile = response.doctor;
       setDoctorProfile(profile);
       setIsOnline(profile.is_online || false);
 
-      // Load today's appointments (would come from API)
-      // For now, showing placeholder
-      setTodayAppointments([]);
-      setStats({
-        todayConsultations: 0,
-        todayEarnings: 0,
-        pendingAppointments: 0,
-      });
+      // Load today's appointments
+      try {
+        const appointmentsResponse = await api.getMyAppointments('confirmed');
+        const today = new Date().toDateString();
+        const todaysAppointments = (appointmentsResponse.appointments || []).filter((apt: any) => {
+          const aptDate = new Date(apt.scheduled_time).toDateString();
+          return aptDate === today;
+        });
+        setTodayAppointments(todaysAppointments);
+
+        // Calculate today's stats
+        const todayCompleted = todaysAppointments.filter((apt: any) => apt.status === 'completed');
+        setStats({
+          todayConsultations: todayCompleted.length,
+          todayEarnings: todayCompleted.reduce((sum: number, apt: any) => sum + (apt.amount || 0), 0),
+          pendingAppointments: todaysAppointments.filter((apt: any) => apt.status === 'confirmed').length,
+        });
+      } catch (aptError) {
+        console.log('Could not load appointments:', aptError);
+        setTodayAppointments([]);
+        setStats({
+          todayConsultations: 0,
+          todayEarnings: 0,
+          pendingAppointments: 0,
+        });
+      }
     } catch (error: any) {
       console.error('Error loading doctor data:', error);
       if (error.response?.status === 404) {
