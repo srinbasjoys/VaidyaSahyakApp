@@ -27,14 +27,21 @@ export default function ConsultationScreen() {
   const loadAppointmentDetails = async () => {
     try {
       setLoading(true);
-      // const data = await api.getAppointment(id as string);
-      // setAppointment(data);
-      // if (data.ai_session_id) {
-      //   const aiSession = await api.getAISession(data.ai_session_id);
-      //   setAiSummary(aiSession.ai_summary || '');
-      // }
+      const response = await api.getAppointment(id as string);
+      const data = response.appointment;
+      setAppointment(data);
+      
+      if (data.ai_session_id) {
+        try {
+          const aiResponse = await api.getAISession(data.ai_session_id);
+          setAiSummary(aiResponse.session?.ai_summary || '');
+        } catch (aiError) {
+          console.log('Could not load AI summary:', aiError);
+        }
+      }
     } catch (error) {
       console.error('Error loading appointment:', error);
+      Alert.alert('Error', 'Failed to load appointment details');
     } finally {
       setLoading(false);
     }
