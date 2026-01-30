@@ -67,8 +67,28 @@ class VaidyaSahayakTester:
         if self.session:
             await self.session.close()
     
-    async def make_request(self, method: str, endpoint: str, data: Dict = None, 
-                          headers: Dict = None, token: str = None) -> Dict:
+    async def get_otp_from_logs(self, phone: str) -> str:
+        """Extract OTP from backend logs."""
+        try:
+            import subprocess
+            result = subprocess.run(['tail', '-n', '20', '/var/log/supervisor/backend.out.log'], 
+                                  capture_output=True, text=True)
+            
+            lines = result.stdout.split('\n')
+            for i, line in enumerate(lines):
+                if f"Phone: {phone}" in line:
+                    # Look for the next line with OTP Code
+                    for j in range(i+1, min(i+3, len(lines))):
+                        if "OTP Code:" in lines[j]:
+                            otp = lines[j].split("OTP Code: ")[1].strip()
+                            logger.info(f"Found OTP for {phone}: {otp}")
+                            return otp
+            
+            logger.warning(f"Could not find OTP for {phone} in logs")
+            return "123456"  # fallback
+        except Exception as e:
+            logger.error(f"Error reading logs: {str(e)}")
+            return "123456"  # fallback
         """Make HTTP request to API."""
         url = f"{self.api_url}{endpoint}"
         
