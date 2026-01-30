@@ -1,104 +1,109 @@
-diff --git a/backend/models/base.py b/backend/models/base.py
-index 5c01765..4e85813 100644
---- a/backend/models/base.py
-+++ b/backend/models/base.py
-@@ -1,32 +1,33 @@
--from pydantic import BaseModel, Field
-+from pydantic import BaseModel, Field, field_validator
-+from pydantic_core import core_schema
- from datetime import datetime
--from typing import Optional
-+from typing import Optional, Any
- from bson import ObjectId
- 
- class PyObjectId(ObjectId):
-     @classmethod
--    def __get_validators__(cls):
--        yield cls.validate
-+    def __get_pydantic_core_schema__(
-+        cls, source_type: Any, handler
-+    ) -> core_schema.CoreSchema:
-+        return core_schema.no_info_plain_validator_function(cls.validate)
- 
-     @classmethod
-     def validate(cls, v):
--        if not ObjectId.is_valid(v):
--            raise ValueError("Invalid ObjectId")
--        return ObjectId(v)
-+        if isinstance(v, ObjectId):
-+            return v
-+        if isinstance(v, str):
-+            if ObjectId.is_valid(v):
-+                return ObjectId(v)
-+        raise ValueError("Invalid ObjectId")
- 
--    @classmethod
--    def __get_pydantic_json_schema__(cls, field_schema):
--        field_schema.update(type="string")
-+    def __str__(self):
-+        return str(super())
- 
- class MongoBaseModel(BaseModel):
--    id: Optional[PyObjectId] = Field(default=None, alias="_id")
--
--    class Config:
--        populate_by_name = True
--        arbitrary_types_allowed = True
--        json_encoders = {ObjectId: str}
--        json_schema_extra = {
--            "example": {
--                "_id": "507f1f77bcf86cd799439011"
--            }
--        }
-\ No newline at end of file
-+    model_config = {
-+        "populate_by_name": True,
-+        "arbitrary_types_allowed": True,
-+        "json_encoders": {ObjectId: str}
-+    }
-+    
-+    id: Optional[PyObjectId] = Field(default=None, alias="_id")
-\ No newline at end of file
-diff --git a/backend/routers/ai_triage.py b/backend/routers/ai_triage.py
-index 54b0a67..c3bf8a6 100644
---- a/backend/routers/ai_triage.py
-+++ b/backend/routers/ai_triage.py
-@@ -35,7 +35,6 @@ class EmergencyAlert(BaseModel):
- 
- 
- @router.post("/start-session")
--@rate_limit(max_requests=10, window_seconds=60)
- async def start_ai_session(
-     current_user: UserInDB = Depends(require_role(["patient"]))
- ):
-@@ -114,7 +113,6 @@ async def start_ai_session(
- 
- 
- @router.post("/chat")
--@rate_limit(max_requests=30, window_seconds=60)
- async def chat_with_ai(
-     chat_request: ChatRequest,
-     current_user: UserInDB = Depends(require_role(["patient"]))
-@@ -310,7 +308,6 @@ async def get_ai_session(
- 
- 
- @router.post("/emergency")
--@rate_limit(max_requests=5, window_seconds=60)
- async def report_emergency(
-     alert: EmergencyAlert,
-     current_user: UserInDB = Depends(require_role(["patient"]))
-diff --git a/backend/utils/validation.py b/backend/utils/validation.py
-index 95e099e..7198509 100644
---- a/backend/utils/validation.py
-+++ b/backend/utils/validation.py
-@@ -26,8 +26,8 @@ def validate_email(email: str) -> bool:
- 
- def validate_medical_council_number(number: str) -> bool:
-     """Validate medical council registration number format."""
--    # Basic validation - alphanumeric, 5-20 characters
--    pattern = r'^[A-Z0-9]{5,20}$'
-+    # Allow alphanumeric with hyphens, 5-20 characters
-+    pattern = r'^[A-Z0-9\-]{5,20}$'
-     return bool(re.match(pattern, number.upper()))
- 
- def validate_abha_id(abha_id: str) -> bool:
+diff --git a/model.patch b/model.patch
+index 0dbfe70..e69de29 100644
+--- a/model.patch
++++ b/model.patch
+@@ -1,104 +0,0 @@
+-diff --git a/backend/models/base.py b/backend/models/base.py
+-index 5c01765..4e85813 100644
+---- a/backend/models/base.py
+-+++ b/backend/models/base.py
+-@@ -1,32 +1,33 @@
+--from pydantic import BaseModel, Field
+-+from pydantic import BaseModel, Field, field_validator
+-+from pydantic_core import core_schema
+- from datetime import datetime
+--from typing import Optional
+-+from typing import Optional, Any
+- from bson import ObjectId
+- 
+- class PyObjectId(ObjectId):
+-     @classmethod
+--    def __get_validators__(cls):
+--        yield cls.validate
+-+    def __get_pydantic_core_schema__(
+-+        cls, source_type: Any, handler
+-+    ) -> core_schema.CoreSchema:
+-+        return core_schema.no_info_plain_validator_function(cls.validate)
+- 
+-     @classmethod
+-     def validate(cls, v):
+--        if not ObjectId.is_valid(v):
+--            raise ValueError("Invalid ObjectId")
+--        return ObjectId(v)
+-+        if isinstance(v, ObjectId):
+-+            return v
+-+        if isinstance(v, str):
+-+            if ObjectId.is_valid(v):
+-+                return ObjectId(v)
+-+        raise ValueError("Invalid ObjectId")
+- 
+--    @classmethod
+--    def __get_pydantic_json_schema__(cls, field_schema):
+--        field_schema.update(type="string")
+-+    def __str__(self):
+-+        return str(super())
+- 
+- class MongoBaseModel(BaseModel):
+--    id: Optional[PyObjectId] = Field(default=None, alias="_id")
+--
+--    class Config:
+--        populate_by_name = True
+--        arbitrary_types_allowed = True
+--        json_encoders = {ObjectId: str}
+--        json_schema_extra = {
+--            "example": {
+--                "_id": "507f1f77bcf86cd799439011"
+--            }
+--        }
+-\ No newline at end of file
+-+    model_config = {
+-+        "populate_by_name": True,
+-+        "arbitrary_types_allowed": True,
+-+        "json_encoders": {ObjectId: str}
+-+    }
+-+    
+-+    id: Optional[PyObjectId] = Field(default=None, alias="_id")
+-\ No newline at end of file
+-diff --git a/backend/routers/ai_triage.py b/backend/routers/ai_triage.py
+-index 54b0a67..c3bf8a6 100644
+---- a/backend/routers/ai_triage.py
+-+++ b/backend/routers/ai_triage.py
+-@@ -35,7 +35,6 @@ class EmergencyAlert(BaseModel):
+- 
+- 
+- @router.post("/start-session")
+--@rate_limit(max_requests=10, window_seconds=60)
+- async def start_ai_session(
+-     current_user: UserInDB = Depends(require_role(["patient"]))
+- ):
+-@@ -114,7 +113,6 @@ async def start_ai_session(
+- 
+- 
+- @router.post("/chat")
+--@rate_limit(max_requests=30, window_seconds=60)
+- async def chat_with_ai(
+-     chat_request: ChatRequest,
+-     current_user: UserInDB = Depends(require_role(["patient"]))
+-@@ -310,7 +308,6 @@ async def get_ai_session(
+- 
+- 
+- @router.post("/emergency")
+--@rate_limit(max_requests=5, window_seconds=60)
+- async def report_emergency(
+-     alert: EmergencyAlert,
+-     current_user: UserInDB = Depends(require_role(["patient"]))
+-diff --git a/backend/utils/validation.py b/backend/utils/validation.py
+-index 95e099e..7198509 100644
+---- a/backend/utils/validation.py
+-+++ b/backend/utils/validation.py
+-@@ -26,8 +26,8 @@ def validate_email(email: str) -> bool:
+- 
+- def validate_medical_council_number(number: str) -> bool:
+-     """Validate medical council registration number format."""
+--    # Basic validation - alphanumeric, 5-20 characters
+--    pattern = r'^[A-Z0-9]{5,20}$'
+-+    # Allow alphanumeric with hyphens, 5-20 characters
+-+    pattern = r'^[A-Z0-9\-]{5,20}$'
+-     return bool(re.match(pattern, number.upper()))
+- 
+- def validate_abha_id(abha_id: str) -> bool:
