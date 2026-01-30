@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 class VaidyaSahayakTester:
     def __init__(self):
         # Get backend URL from frontend .env
-        self.base_url = "https://screen-verification.preview.emergentagent.com"
+        self.base_url = "https://healthfix-profiles.preview.emergentagent.com"
         self.api_url = f"{self.base_url}/api"
         
         # Test data
