@@ -35,7 +35,6 @@ class EmergencyAlert(BaseModel):
 
 
 @router.post("/start-session")
-@rate_limit(max_requests=10, window_seconds=60)
 async def start_ai_session(
     current_user: UserInDB = Depends(require_role(["patient"]))
 ):
