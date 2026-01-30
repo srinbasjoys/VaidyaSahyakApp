@@ -48,11 +48,19 @@ export default function ConsultationScreen() {
   };
 
   const handleStartConsultation = async () => {
-    try {
-      await api.startConsultation(id as string);
-      Alert.alert('Consultation Started', 'You can now proceed with the consultation');
-    } catch (error) {
-      Alert.alert('Error', 'Failed to start consultation');
+    if (appointment?.type === 'online') {
+      // Navigate to video consultation screen
+      router.push({
+        pathname: '/(doctor)/video-consultation',
+        params: { appointmentId: id },
+      });
+    } else {
+      try {
+        await api.startConsultation(id as string);
+        Alert.alert('Consultation Started', 'You can now proceed with the offline consultation');
+      } catch (error) {
+        Alert.alert('Error', 'Failed to start consultation');
+      }
     }
   };
 
