@@ -113,7 +113,6 @@ async def start_ai_session(
 
 
 @router.post("/chat")
-@rate_limit(max_requests=30, window_seconds=60)
 async def chat_with_ai(
     chat_request: ChatRequest,
     current_user: UserInDB = Depends(require_role(["patient"]))
