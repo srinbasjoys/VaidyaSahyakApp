@@ -89,6 +89,9 @@ class VaidyaSahayakTester:
         except Exception as e:
             logger.error(f"Error reading logs: {str(e)}")
             return "123456"  # fallback
+    
+    async def make_request(self, method: str, endpoint: str, data: Dict = None, 
+                          headers: Dict = None, token: str = None) -> Dict:
         """Make HTTP request to API."""
         url = f"{self.api_url}{endpoint}"
         
