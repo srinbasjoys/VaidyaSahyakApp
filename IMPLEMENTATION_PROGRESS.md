@@ -391,12 +391,21 @@ backend/
 
 ## Time Estimates
 
-- Backend Completion: ~3 hours
-- Frontend Patient App: ~5 hours
-- Frontend Doctor App: ~4 hours
-- Admin Dashboard: ~3 hours
-- Testing & Fixes: ~3 hours
-- **Total Remaining**: ~18 hours
+### Completed Work ✅
+- Backend Development & API: ~10 hours ✅
+- Database Setup & Indexes: ~2 hours ✅
+- Patient Mobile App: ~12 hours ✅
+- **Total Completed**: ~24 hours
+
+### Remaining Work ⏳
+- Doctor Mobile App: 4-6 hours
+- Admin Dashboard: 2-3 hours  
+- Testing & Fixes: 2-3 hours
+- **Total Remaining**: 8-12 hours for complete MVP
+
+### Total Project Time
+- **Estimated Total**: 32-36 hours for full MVP
+- **Current Progress**: ~67% complete (24/36 hours)
 
 ## API Endpoints (Planned)
 
