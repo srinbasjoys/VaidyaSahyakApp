@@ -240,7 +240,7 @@ class APIClient {
     return response.data;
   }
 
-  async approveDo ctor(doctorId: string, isApproved: boolean, rejectionReason?: string) {
+  async approveDoctor(doctorId: string, isApproved: boolean, rejectionReason?: string) {
     const response = await this.client.put(`/admin/doctors/${doctorId}/approve`, {
       is_approved: isApproved,
       rejection_reason: rejectionReason,
