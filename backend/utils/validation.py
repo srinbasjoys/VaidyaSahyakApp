@@ -26,8 +26,8 @@ def validate_email(email: str) -> bool:
 
 def validate_medical_council_number(number: str) -> bool:
     """Validate medical council registration number format."""
-    # Basic validation - alphanumeric, 5-20 characters
-    pattern = r'^[A-Z0-9]{5,20}$'
+    # Allow alphanumeric with hyphens, 5-20 characters
+    pattern = r'^[A-Z0-9\-]{5,20}$'
     return bool(re.match(pattern, number.upper()))
 
 def validate_abha_id(abha_id: str) -> bool:
