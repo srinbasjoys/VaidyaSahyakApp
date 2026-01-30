@@ -155,17 +155,16 @@ class VaidyaSahayakTester:
             
             logger.info("✅ OTP sent successfully")
             
-            # Step 2: Get OTP from logs (mock mode)
-            # In real testing, we'd need to check backend logs
-            # For now, we'll use a mock OTP
-            mock_otp = "123456"  # This should be retrieved from backend logs
-            logger.info(f"Using mock OTP: {mock_otp}")
+            # Step 2: Get OTP from logs
+            await asyncio.sleep(1)  # Wait for logs to be written
+            otp = await self.get_otp_from_logs(self.patient_phone)
+            logger.info(f"Retrieved OTP from logs: {otp}")
             
             # Step 3: Verify OTP
             logger.info("Verifying OTP...")
             result = await self.make_request("POST", "/auth/verify-otp", {
                 "phone": self.patient_phone,
-                "otp": mock_otp,
+                "otp": otp,
                 "role": "patient",
                 "name": "Test Patient"
             })
@@ -198,12 +197,16 @@ class VaidyaSahayakTester:
             
             logger.info("✅ OTP sent successfully")
             
-            # Step 2: Verify OTP
-            mock_otp = "123456"
+            # Step 2: Get OTP from logs
+            await asyncio.sleep(1)  # Wait for logs to be written
+            otp = await self.get_otp_from_logs(self.doctor_phone)
+            logger.info(f"Retrieved OTP from logs: {otp}")
+            
+            # Step 3: Verify OTP
             logger.info("Verifying OTP...")
             result = await self.make_request("POST", "/auth/verify-otp", {
                 "phone": self.doctor_phone,
-                "otp": mock_otp,
+                "otp": otp,
                 "role": "doctor",
                 "name": "Dr. Test Doctor"
             })
@@ -236,12 +239,16 @@ class VaidyaSahayakTester:
             
             logger.info("✅ OTP sent successfully")
             
-            # Step 2: Verify OTP
-            mock_otp = "123456"
+            # Step 2: Get OTP from logs
+            await asyncio.sleep(1)  # Wait for logs to be written
+            otp = await self.get_otp_from_logs(self.admin_phone)
+            logger.info(f"Retrieved OTP from logs: {otp}")
+            
+            # Step 3: Verify OTP
             logger.info("Verifying OTP...")
             result = await self.make_request("POST", "/auth/verify-otp", {
                 "phone": self.admin_phone,
-                "otp": mock_otp,
+                "otp": otp,
                 "role": "admin",
                 "name": "Admin User"
             })
