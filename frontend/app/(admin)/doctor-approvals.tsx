@@ -7,19 +7,22 @@ import {
   TouchableOpacity,
   Alert,
   RefreshControl,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS, SHADOW } from '../../src/constants/theme';
 import api from '../../src/services/api';
 
 export default function DoctorApprovalsScreen() {
-  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [doctors, setDoctors] = useState<any[]>([]);
-  const [processing, setProcessing] = useState<string | null>(null);
+  const [pendingDoctors, setPendingDoctors] = useState<any[]>([]);
+  const [selectedDoctor, setSelectedDoctor] = useState<any>(null);
+  const [showModal, setShowModal] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
     loadPendingDoctors();
@@ -29,66 +32,14 @@ export default function DoctorApprovalsScreen() {
     try {
       setLoading(true);
       const response = await api.getPendingDoctors();
-      setDoctors(response.doctors || []);
+      setPendingDoctors(response.doctors || []);
     } catch (error) {
       console.error('Error loading pending doctors:', error);
-      setDoctors([]);
+      setPendingDoctors([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  };
-
-  const handleApprove = async (doctorId: string, doctorName: string) => {
-    Alert.alert(
-      'Approve Doctor',
-      `Are you sure you want to approve Dr. ${doctorName}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Approve',
-          onPress: async () => {
-            try {
-              setProcessing(doctorId);
-              await api.approveDoctor(doctorId, true);
-              Alert.alert('Success', 'Doctor approved successfully');
-              loadPendingDoctors();
-            } catch (error) {
-              Alert.alert('Error', 'Failed to approve doctor');
-            } finally {
-              setProcessing(null);
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const handleReject = async (doctorId: string, doctorName: string) => {
-    Alert.prompt(
-      'Reject Doctor',
-      `Provide a reason for rejecting Dr. ${doctorName}:`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reject',
-          style: 'destructive',
-          onPress: async (reason) => {
-            try {
-              setProcessing(doctorId);
-              await api.approveDoctor(doctorId, false, reason);
-              Alert.alert('Rejected', 'Doctor has been rejected');
-              loadPendingDoctors();
-            } catch (error) {
-              Alert.alert('Error', 'Failed to reject doctor');
-            } finally {
-              setProcessing(null);
-            }
-          },
-        },
-      ],
-      'plain-text'
-    );
   };
 
   const onRefresh = () => {
@@ -96,9 +47,61 @@ export default function DoctorApprovalsScreen() {
     loadPendingDoctors();
   };
 
+  const handleApprove = async (doctor: any) => {
+    Alert.alert(
+      'Approve Doctor',
+      `Are you sure you want to approve Dr. ${doctor.name}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Approve',
+          onPress: async () => {
+            try {
+              setActionLoading(true);
+              await api.approveDoctor(doctor.user_id, true);
+              Alert.alert('Success', 'Doctor approved successfully');
+              loadPendingDoctors();
+            } catch (error: any) {
+              Alert.alert('Error', error.response?.data?.detail || 'Failed to approve doctor');
+            } finally {
+              setActionLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleReject = (doctor: any) => {
+    setSelectedDoctor(doctor);
+    setRejectionReason('');
+    setShowModal(true);
+  };
+
+  const submitRejection = async () => {
+    if (!rejectionReason.trim()) {
+      Alert.alert('Error', 'Please provide a rejection reason');
+      return;
+    }
+
+    try {
+      setActionLoading(true);
+      await api.approveDoctor(selectedDoctor.user_id, false, rejectionReason);
+      Alert.alert('Rejected', 'Doctor application has been rejected');
+      setShowModal(false);
+      setSelectedDoctor(null);
+      setRejectionReason('');
+      loadPendingDoctors();
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.detail || 'Failed to reject doctor');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      <ScrollView 
+      <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -107,70 +110,144 @@ export default function DoctorApprovalsScreen() {
         <View style={styles.header}>
           <Text style={styles.title}>Doctor Approvals</Text>
           <Text style={styles.subtitle}>
-            {doctors.length} doctor{doctors.length !== 1 ? 's' : ''} pending approval
+            {pendingDoctors.length} pending application{pendingDoctors.length !== 1 ? 's' : ''}
           </Text>
         </View>
 
-        {doctors.length === 0 ? (
+        {pendingDoctors.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyEmoji}>✅</Text>
             <Text style={styles.emptyText}>No pending approvals</Text>
-            <Text style={styles.emptySubtext}>All doctors have been reviewed</Text>
+            <Text style={styles.emptySubtext}>
+              All doctor applications have been processed
+            </Text>
           </View>
         ) : (
-          doctors.map((doctor) => (
-            <View key={doctor.id || doctor.user_id} style={styles.doctorCard}>
+          pendingDoctors.map((doctor) => (
+            <View key={doctor.user_id} style={styles.doctorCard}>
+              {/* Doctor Header */}
               <View style={styles.doctorHeader}>
+                <View style={styles.avatarContainer}>
+                  <Text style={styles.avatarText}>
+                    {doctor.name?.charAt(0)?.toUpperCase() || 'D'}
+                  </Text>
+                </View>
                 <View style={styles.doctorInfo}>
                   <Text style={styles.doctorName}>Dr. {doctor.name}</Text>
                   <Text style={styles.specialization}>{doctor.specialization}</Text>
                 </View>
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>Pending</Text>
+              </View>
+
+              {/* Doctor Details */}
+              <View style={styles.detailsSection}>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Qualification:</Text>
+                  <Text style={styles.detailValue}>{doctor.qualification}</Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Medical Council No:</Text>
+                  <Text style={styles.detailValue}>{doctor.medical_council_number}</Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Experience:</Text>
+                  <Text style={styles.detailValue}>{doctor.experience_years} years</Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Languages:</Text>
+                  <Text style={styles.detailValue}>
+                    {(doctor.languages || []).join(', ')}
+                  </Text>
+                </View>
+                {doctor.bio && (
+                  <View style={styles.bioSection}>
+                    <Text style={styles.detailLabel}>Bio:</Text>
+                    <Text style={styles.bioText}>{doctor.bio}</Text>
+                  </View>
+                )}
+              </View>
+
+              {/* Pricing Info */}
+              <View style={styles.pricingSection}>
+                <Text style={styles.pricingTitle}>Consultation Fees</Text>
+                <View style={styles.pricingRow}>
+                  <Text style={styles.pricingLabel}>Online:</Text>
+                  <Text style={styles.pricingValue}>
+                    ₹{doctor.pricing?.online_consultation_fee || 0}
+                  </Text>
+                </View>
+                <View style={styles.pricingRow}>
+                  <Text style={styles.pricingLabel}>Offline:</Text>
+                  <Text style={styles.pricingValue}>
+                    ₹{doctor.pricing?.offline_consultation_fee || 0}
+                  </Text>
                 </View>
               </View>
 
-              <View style={styles.doctorDetails}>
-                <DetailRow label="Qualification" value={doctor.qualification} />
-                <DetailRow label="Medical Council" value={doctor.medical_council_number} />
-                <DetailRow label="Experience" value={`${doctor.experience_years} years`} />
-                <DetailRow label="Languages" value={doctor.languages?.join(', ') || 'N/A'} />
-                {doctor.phone && <DetailRow label="Phone" value={doctor.phone} />}
-                {doctor.bio && <DetailRow label="Bio" value={doctor.bio} />}
-              </View>
-
-              <View style={styles.actions}>
+              {/* Action Buttons */}
+              <View style={styles.actionButtons}>
                 <Button
                   title="Approve"
-                  onPress={() => handleApprove(doctor.user_id, doctor.name)}
-                  loading={processing === doctor.user_id}
-                  disabled={processing !== null}
-                  size="sm"
+                  onPress={() => handleApprove(doctor)}
                   style={styles.approveButton}
+                  loading={actionLoading}
                 />
                 <Button
                   title="Reject"
-                  onPress={() => handleReject(doctor.user_id, doctor.name)}
+                  onPress={() => handleReject(doctor)}
                   variant="outline"
-                  disabled={processing !== null}
-                  size="sm"
                   style={styles.rejectButton}
+                  disabled={actionLoading}
                 />
               </View>
             </View>
           ))
         )}
       </ScrollView>
+
+      {/* Rejection Modal */}
+      <Modal
+        visible={showModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Reject Doctor Application</Text>
+            <Text style={styles.modalSubtitle}>
+              Please provide a reason for rejection
+            </Text>
+            <TextInput
+              style={styles.reasonInput}
+              placeholder="Enter rejection reason..."
+              placeholderTextColor={COLORS.gray400}
+              value={rejectionReason}
+              onChangeText={setRejectionReason}
+              multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+            />
+            <View style={styles.modalActions}>
+              <Button
+                title="Submit Rejection"
+                onPress={submitRejection}
+                loading={actionLoading}
+                fullWidth
+              />
+              <Button
+                title="Cancel"
+                onPress={() => setShowModal(false)}
+                variant="outline"
+                fullWidth
+                disabled={actionLoading}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
-
-const DetailRow = ({ label, value }: { label: string; value: string }) => (
-  <View style={styles.detailRow}>
-    <Text style={styles.detailLabel}>{label}:</Text>
-    <Text style={styles.detailValue}>{value}</Text>
-  </View>
-);
 
 const styles = StyleSheet.create({
   container: {
@@ -210,6 +287,7 @@ const styles = StyleSheet.create({
   emptySubtext: {
     fontSize: FONT_SIZE.md,
     color: COLORS.textSecondary,
+    textAlign: 'center',
   },
   doctorCard: {
     backgroundColor: COLORS.white,
@@ -220,9 +298,22 @@ const styles = StyleSheet.create({
   },
   doctorHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: SPACING.md,
+    alignItems: 'center',
+    marginBottom: SPACING.lg,
+  },
+  avatarContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: SPACING.md,
+  },
+  avatarText: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: COLORS.white,
   },
   doctorInfo: {
     flex: 1,
@@ -237,18 +328,7 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.md,
     color: COLORS.primary,
   },
-  badge: {
-    backgroundColor: COLORS.warningLight || '#FFF9E6',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.xs,
-    borderRadius: BORDER_RADIUS.full,
-  },
-  badgeText: {
-    fontSize: FONT_SIZE.xs,
-    fontWeight: '600',
-    color: COLORS.warning || '#FFB800',
-  },
-  doctorDetails: {
+  detailsSection: {
     backgroundColor: COLORS.gray50,
     padding: SPACING.md,
     borderRadius: BORDER_RADIUS.md,
@@ -265,11 +345,47 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   detailValue: {
-    flex: 1,
     fontSize: FONT_SIZE.sm,
     color: COLORS.textPrimary,
+    flex: 1,
   },
-  actions: {
+  bioSection: {
+    marginTop: SPACING.sm,
+  },
+  bioText: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textPrimary,
+    marginTop: SPACING.xs,
+    lineHeight: 20,
+  },
+  pricingSection: {
+    backgroundColor: COLORS.primaryLight,
+    padding: SPACING.md,
+    borderRadius: BORDER_RADIUS.md,
+    marginBottom: SPACING.lg,
+  },
+  pricingTitle: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: '600',
+    color: COLORS.primary,
+    marginBottom: SPACING.sm,
+  },
+  pricingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: SPACING.xs,
+  },
+  pricingLabel: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textSecondary,
+  },
+  pricingValue: {
+    fontSize: FONT_SIZE.md,
+    fontWeight: 'bold',
+    color: COLORS.primary,
+  },
+  actionButtons: {
     flexDirection: 'row',
     gap: SPACING.md,
   },
@@ -278,5 +394,44 @@ const styles = StyleSheet.create({
   },
   rejectButton: {
     flex: 1,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.lg,
+  },
+  modalContent: {
+    backgroundColor: COLORS.white,
+    borderRadius: BORDER_RADIUS.lg,
+    padding: SPACING.xl,
+    width: '100%',
+    maxWidth: 400,
+  },
+  modalTitle: {
+    fontSize: FONT_SIZE.xl,
+    fontWeight: 'bold',
+    color: COLORS.textPrimary,
+    marginBottom: SPACING.xs,
+  },
+  modalSubtitle: {
+    fontSize: FONT_SIZE.md,
+    color: COLORS.textSecondary,
+    marginBottom: SPACING.lg,
+  },
+  reasonInput: {
+    backgroundColor: COLORS.gray50,
+    borderRadius: BORDER_RADIUS.md,
+    padding: SPACING.md,
+    fontSize: FONT_SIZE.md,
+    color: COLORS.textPrimary,
+    minHeight: 120,
+    marginBottom: SPACING.lg,
+    borderWidth: 1,
+    borderColor: COLORS.gray200,
+  },
+  modalActions: {
+    gap: SPACING.md,
   },
 });

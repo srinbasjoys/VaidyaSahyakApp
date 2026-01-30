@@ -1,30 +1,54 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useAuthStore } from '../../src/store/authStore';
-import { Button } from '../../src/components/Button';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS, SHADOW } from '../../src/constants/theme';
 import api from '../../src/services/api';
 
 export default function AdminDashboardScreen() {
   const router = useRouter();
-  const { user, logout } = useAuthStore();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState({
+    totalDoctors: 0,
+    totalPatients: 0,
+    pendingDoctorApprovals: 0,
+    todayConsultations: 0,
+    todayRevenue: 0,
+    totalRevenue: 0,
+    activeConsultations: 0,
+  });
+  const [recentActivities, setRecentActivities] = useState<any[]>([]);
 
   useEffect(() => {
-    loadStats();
+    loadDashboardData();
   }, []);
 
-  const loadStats = async () => {
+  const loadDashboardData = async () => {
     try {
       setLoading(true);
       const response = await api.getAdminStats();
-      setStats(response.stats);
+      setStats(response.stats || {});
+      setRecentActivities(response.recent_activities || []);
     } catch (error) {
-      console.error('Error loading stats:', error);
+      console.error('Error loading admin stats:', error);
+      // Set default values on error
+      setStats({
+        totalDoctors: 0,
+        totalPatients: 0,
+        pendingDoctorApprovals: 0,
+        todayConsultations: 0,
+        todayRevenue: 0,
+        totalRevenue: 0,
+        activeConsultations: 0,
+      });
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -33,142 +57,129 @@ export default function AdminDashboardScreen() {
 
   const onRefresh = () => {
     setRefreshing(true);
-    loadStats();
+    loadDashboardData();
   };
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      <ScrollView 
+      <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        <View style={styles.welcomeCard}>
-          <Text style={styles.greeting}>Admin Panel</Text>
-          <Text style={styles.userName}>{user?.name || 'Admin'}</Text>
-          <Text style={styles.subtitle}>VaidyaSahayak Management Dashboard</Text>
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.title}>Admin Dashboard</Text>
+          <Text style={styles.subtitle}>VaidyaSahayak Platform Overview</Text>
         </View>
 
-        {/* Users Stats */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>👥 Users Overview</Text>
-          <View style={styles.statsGrid}>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats?.users?.total_patients || 0}</Text>
-              <Text style={styles.statLabel}>Total Patients</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats?.users?.total_doctors || 0}</Text>
-              <Text style={styles.statLabel}>Active Doctors</Text>
-            </View>
+        {/* Key Metrics */}
+        <View style={styles.metricsGrid}>
+          <View style={[styles.metricCard, styles.primaryCard]}>
+            <Text style={styles.metricValue}>{stats.todayConsultations}</Text>
+            <Text style={styles.metricLabel}>Today's Consultations</Text>
           </View>
-          {stats?.users?.pending_doctors > 0 && (
-            <TouchableOpacity 
-              style={styles.alertCard}
-              onPress={() => router.push('/(admin)/doctor-approvals')}
-            >
+          <View style={[styles.metricCard, styles.successCard]}>
+            <Text style={styles.metricValue}>₹{stats.todayRevenue?.toLocaleString()}</Text>
+            <Text style={styles.metricLabel}>Today's Revenue</Text>
+          </View>
+        </View>
+
+        {/* Stats Grid */}
+        <View style={styles.statsContainer}>
+          <View style={styles.statCard}>
+            <Text style={styles.statIcon}>👨‍⚕️</Text>
+            <Text style={styles.statValue}>{stats.totalDoctors}</Text>
+            <Text style={styles.statLabel}>Total Doctors</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statIcon}>👥</Text>
+            <Text style={styles.statValue}>{stats.totalPatients}</Text>
+            <Text style={styles.statLabel}>Total Patients</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statIcon}>⏳</Text>
+            <Text style={styles.statValue}>{stats.pendingDoctorApprovals}</Text>
+            <Text style={styles.statLabel}>Pending Approvals</Text>
+          </View>
+        </View>
+
+        {/* Active Consultations */}
+        {stats.activeConsultations > 0 && (
+          <View style={styles.alertCard}>
+            <Text style={styles.alertIcon}>🔴</Text>
+            <View style={styles.alertContent}>
+              <Text style={styles.alertTitle}>Active Now</Text>
               <Text style={styles.alertText}>
-                ⚠️ {stats.users.pending_doctors} doctors pending approval
+                {stats.activeConsultations} consultation{stats.activeConsultations > 1 ? 's' : ''} in progress
               </Text>
-              <Text style={styles.alertAction}>›</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Consultations Stats */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🏥 Consultations</Text>
-          <View style={styles.statsGrid}>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats?.consultations?.total || 0}</Text>
-              <Text style={styles.statLabel}>Total</Text>
             </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats?.consultations?.today || 0}</Text>
-              <Text style={styles.statLabel}>Today</Text>
-            </View>
-          </View>
-          <Button
-            title="View All Consultations"
-            onPress={() => router.push('/(admin)/consultations')}
-            variant="outline"
-            fullWidth
-          />
-        </View>
-
-        {/* Revenue Stats */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>💰 Revenue</Text>
-          <View style={styles.revenueCard}>
-            <Text style={styles.revenueLabel}>Total Revenue</Text>
-            <Text style={styles.revenueValue}>
-              ₹{(stats?.payments?.total_revenue || 0).toLocaleString()}
-            </Text>
-          </View>
-          <View style={styles.statsGrid}>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats?.payments?.total_transactions || 0}</Text>
-              <Text style={styles.statLabel}>Transactions</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>
-                ₹{Math.round(stats?.payments?.platform_commission || 0).toLocaleString()}
-              </Text>
-              <Text style={styles.statLabel}>Commission</Text>
-            </View>
-          </View>
-          <Button
-            title="View Payment Details"
-            onPress={() => router.push('/(admin)/payments')}
-            variant="outline"
-            fullWidth
-          />
-        </View>
-
-        {/* Emergency Alerts */}
-        {stats?.emergencies?.unhandled > 0 && (
-          <View style={[styles.section, styles.emergencySection]}>
-            <Text style={styles.sectionTitle}>🚨 Emergency Alerts</Text>
-            <TouchableOpacity 
-              style={styles.emergencyCard}
-              onPress={() => router.push('/(admin)/emergencies')}
-            >
-              <Text style={styles.emergencyText}>
-                {stats.emergencies.unhandled} unhandled emergency alerts
-              </Text>
-              <Text style={styles.emergencyAction}>View ›</Text>
-            </TouchableOpacity>
           </View>
         )}
+
+        {/* Revenue Summary */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Revenue Overview</Text>
+          <View style={styles.revenueCard}>
+            <View style={styles.revenueRow}>
+              <Text style={styles.revenueLabel}>Total Platform Revenue</Text>
+              <Text style={styles.revenueValue}>₹{stats.totalRevenue?.toLocaleString()}</Text>
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.revenueRow}>
+              <Text style={styles.revenueLabel}>Today's Revenue</Text>
+              <Text style={styles.revenueValue}>₹{stats.todayRevenue?.toLocaleString()}</Text>
+            </View>
+          </View>
+        </View>
 
         {/* Quick Actions */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Quick Actions</Text>
-          <View style={styles.quickActions}>
-            <TouchableOpacity 
-              style={styles.actionButton}
+          <View style={styles.actionGrid}>
+            <TouchableOpacity
+              style={styles.actionCard}
               onPress={() => router.push('/(admin)/doctor-approvals')}
             >
               <Text style={styles.actionIcon}>✅</Text>
-              <Text style={styles.actionText}>Approve Doctors</Text>
+              <Text style={styles.actionTitle}>Doctor Approvals</Text>
+              <Text style={styles.actionBadge}>{stats.pendingDoctorApprovals}</Text>
             </TouchableOpacity>
-            <TouchableOpacity 
-              style={styles.actionButton}
-              onPress={() => router.push('/(admin)/ledger')}
+
+            <TouchableOpacity
+              style={styles.actionCard}
+              onPress={() => router.push('/(admin)/consultations')}
+            >
+              <Text style={styles.actionIcon}>💼</Text>
+              <Text style={styles.actionTitle}>Consultations</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionCard}
+              onPress={() => router.push('/(admin)/payments')}
+            >
+              <Text style={styles.actionIcon}>💰</Text>
+              <Text style={styles.actionTitle}>Payments</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionCard}
+              onPress={() => router.push('/(admin)/emergency-logs')}
+            >
+              <Text style={styles.actionIcon}>🚨</Text>
+              <Text style={styles.actionTitle}>Emergency Logs</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionCard}
+              onPress={() => router.push('/(admin)/audit')}
             >
               <Text style={styles.actionIcon}>📊</Text>
-              <Text style={styles.actionText}>Audit Ledger</Text>
+              <Text style={styles.actionTitle}>Audit Ledger</Text>
             </TouchableOpacity>
           </View>
         </View>
-
-        <Button
-          title="Logout"
-          onPress={logout}
-          variant="outline"
-          fullWidth
-        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -182,18 +193,10 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: SPACING.lg,
   },
-  welcomeCard: {
-    backgroundColor: COLORS.white,
-    padding: SPACING.xl,
-    borderRadius: BORDER_RADIUS.lg,
-    marginBottom: SPACING.lg,
-    ...SHADOW.md,
+  header: {
+    marginBottom: SPACING.xl,
   },
-  greeting: {
-    fontSize: FONT_SIZE.md,
-    color: COLORS.textSecondary,
-  },
-  userName: {
+  title: {
     fontSize: FONT_SIZE.xxxl,
     fontWeight: 'bold',
     color: COLORS.textPrimary,
@@ -203,40 +206,55 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.md,
     color: COLORS.textSecondary,
   },
-  section: {
-    backgroundColor: COLORS.white,
-    padding: SPACING.lg,
-    borderRadius: BORDER_RADIUS.lg,
-    marginBottom: SPACING.lg,
-    ...SHADOW.sm,
-  },
-  emergencySection: {
-    backgroundColor: COLORS.errorLight || '#FFF5F5',
-    borderWidth: 2,
-    borderColor: COLORS.error,
-  },
-  sectionTitle: {
-    fontSize: FONT_SIZE.lg,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginBottom: SPACING.md,
-  },
-  statsGrid: {
+  metricsGrid: {
     flexDirection: 'row',
     gap: SPACING.md,
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.lg,
+  },
+  metricCard: {
+    flex: 1,
+    padding: SPACING.lg,
+    borderRadius: BORDER_RADIUS.lg,
+    ...SHADOW.md,
+  },
+  primaryCard: {
+    backgroundColor: COLORS.primary,
+  },
+  successCard: {
+    backgroundColor: COLORS.success,
+  },
+  metricValue: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: COLORS.white,
+    marginBottom: SPACING.xs,
+  },
+  metricLabel: {
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.white,
+    opacity: 0.9,
+  },
+  statsContainer: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+    marginBottom: SPACING.lg,
   },
   statCard: {
     flex: 1,
-    backgroundColor: COLORS.gray50,
+    backgroundColor: COLORS.white,
     padding: SPACING.md,
-    borderRadius: BORDER_RADIUS.md,
+    borderRadius: BORDER_RADIUS.lg,
     alignItems: 'center',
+    ...SHADOW.sm,
+  },
+  statIcon: {
+    fontSize: 32,
+    marginBottom: SPACING.sm,
   },
   statValue: {
-    fontSize: FONT_SIZE.xxl,
+    fontSize: FONT_SIZE.xl,
     fontWeight: 'bold',
-    color: COLORS.primary,
+    color: COLORS.textPrimary,
     marginBottom: SPACING.xs,
   },
   statLabel: {
@@ -246,80 +264,101 @@ const styles = StyleSheet.create({
   },
   alertCard: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: COLORS.warningLight || '#FFF9E6',
-    padding: SPACING.md,
-    borderRadius: BORDER_RADIUS.md,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.warning || '#FFB800',
-  },
-  alertText: {
-    flex: 1,
-    fontSize: FONT_SIZE.sm,
-    color: COLORS.textPrimary,
-    fontWeight: '500',
-  },
-  alertAction: {
-    fontSize: 20,
-    color: COLORS.primary,
-  },
-  revenueCard: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.error + '15',
     padding: SPACING.lg,
-    borderRadius: BORDER_RADIUS.md,
-    marginBottom: SPACING.md,
+    borderRadius: BORDER_RADIUS.lg,
+    marginBottom: SPACING.lg,
+    borderWidth: 1,
+    borderColor: COLORS.error + '30',
   },
-  revenueLabel: {
-    fontSize: FONT_SIZE.sm,
-    color: COLORS.white,
-    opacity: 0.9,
-  },
-  revenueValue: {
-    fontSize: 36,
-    fontWeight: 'bold',
-    color: COLORS.white,
-    marginTop: SPACING.xs,
-  },
-  emergencyCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: COLORS.white,
-    padding: SPACING.md,
-    borderRadius: BORDER_RADIUS.md,
-  },
-  emergencyText: {
-    flex: 1,
-    fontSize: FONT_SIZE.md,
-    color: COLORS.error,
-    fontWeight: '600',
-  },
-  emergencyAction: {
-    fontSize: 18,
-    color: COLORS.error,
-    fontWeight: 'bold',
-  },
-  quickActions: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-  },
-  actionButton: {
-    flex: 1,
-    backgroundColor: COLORS.gray50,
-    padding: SPACING.md,
-    borderRadius: BORDER_RADIUS.md,
-    alignItems: 'center',
-  },
-  actionIcon: {
+  alertIcon: {
     fontSize: 32,
+    marginRight: SPACING.md,
+  },
+  alertContent: {
+    flex: 1,
+  },
+  alertTitle: {
+    fontSize: FONT_SIZE.md,
+    fontWeight: 'bold',
+    color: COLORS.error,
     marginBottom: SPACING.xs,
   },
-  actionText: {
+  alertText: {
     fontSize: FONT_SIZE.sm,
+    color: COLORS.textSecondary,
+  },
+  section: {
+    backgroundColor: COLORS.white,
+    padding: SPACING.lg,
+    borderRadius: BORDER_RADIUS.lg,
+    marginBottom: SPACING.lg,
+    ...SHADOW.sm,
+  },
+  sectionTitle: {
+    fontSize: FONT_SIZE.lg,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    marginBottom: SPACING.md,
+  },
+  revenueCard: {
+    backgroundColor: COLORS.gray50,
+    padding: SPACING.lg,
+    borderRadius: BORDER_RADIUS.md,
+  },
+  revenueRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  revenueLabel: {
+    fontSize: FONT_SIZE.md,
+    color: COLORS.textSecondary,
+  },
+  revenueValue: {
+    fontSize: FONT_SIZE.lg,
+    fontWeight: 'bold',
+    color: COLORS.primary,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: COLORS.gray200,
+    marginVertical: SPACING.md,
+  },
+  actionGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.md,
+  },
+  actionCard: {
+    width: '47%',
+    backgroundColor: COLORS.gray50,
+    padding: SPACING.lg,
+    borderRadius: BORDER_RADIUS.md,
+    alignItems: 'center',
+    position: 'relative',
+  },
+  actionIcon: {
+    fontSize: 40,
+    marginBottom: SPACING.sm,
+  },
+  actionTitle: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: '600',
     color: COLORS.textPrimary,
     textAlign: 'center',
-    fontWeight: '500',
+  },
+  actionBadge: {
+    position: 'absolute',
+    top: SPACING.sm,
+    right: SPACING.sm,
+    backgroundColor: COLORS.error,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 2,
+    borderRadius: BORDER_RADIUS.full,
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.white,
+    fontWeight: 'bold',
   },
 });
