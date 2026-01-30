@@ -8,6 +8,7 @@ import os
 from middleware.auth import get_current_user, require_role
 from models.user import UserInDB
 from models.patient import PatientProfile, PatientProfileUpdate
+from utils.serialization import serialize_doc, serialize_docs
 from server import db
 
 logger = logging.getLogger(__name__)
