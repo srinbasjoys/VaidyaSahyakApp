@@ -8,6 +8,7 @@ from bson import ObjectId
 from middleware.auth import get_current_user, require_role
 from models.user import UserInDB
 from models.appointment import AppointmentCreate, AppointmentUpdate
+from utils.serialization import serialize_doc, serialize_docs, serialize_objectid
 from server import db
 
 logger = logging.getLogger(__name__)
